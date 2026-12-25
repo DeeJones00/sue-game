@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const KEY = 'cantinho-2', V = 8; // V muda quando a criação das fases muda
+const KEY = 'cantinho-2', V = 9; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
@@ -206,7 +206,7 @@ svg.addEventListener('pointerdown', e => {
 
 /* janelas */
 function panel(title, text, buttons, low, cat) {
-  $('#panel img').hidden = !cat; if (cat) $('#panel img').src = spriteUrl(cat);
+  $('#panel img').hidden = !cat; if (cat) $('#panel img').src = `cats/${cat}.webp`;
   $('#panel h2').textContent = title; $('#panel p').textContent = text; $('#panel').classList.toggle('low', !!low);
   $('#actions').replaceChildren(...buttons.map(([t, fn, yellow]) => { const b = document.createElement('button'); b.className = 'btn' + (yellow ? ' yellow' : ''); b.textContent = t; b.onclick = fn; return b; }));
   $('#panel').hidden = false; $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = true; say('');

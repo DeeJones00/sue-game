@@ -75,8 +75,8 @@ const wallTiles = (h, col) => { const n = 13 * Math.ceil(h / 26), g = (f, k) => 
 const books = (w, seed, H = 34) => { let x = 2, o = '', i = seed; while (x < w - 9) { const q = 6 + (i * 7) % 5, h = H * (.68 + (i * 11) % 9 / 30); o += r(x, H - h, q, h, ['#e2574c', '#3f8fdc', '#f3b23a', '#54b06a', '#9a6bd0'][i % 5], 1) + flat(x + 1.5, H - h + 5, q - 3, 3, '#ffffff88'); x += q; i++; } return o; };
 
 // --- Móveis. Cada peça: { b: [x, y, z, w, d, h], svg, spots: lugares onde um objeto pode ficar }
-const spot = (x, y, z, on, max) => ({ at: [x, y, z], on, max });
-const grid = (x, y, z, w, d, nx, ny, max) => Array.from({ length: nx * ny }, (_, i) => spot(x + w * (i % nx + .5) / nx, y + d * ((i / nx | 0) + .5) / ny, z, 'top', max));
+const spot = (x, y, z, on, max, w = 36, d = 36) => ({ at: [x, y, z], on, max, w, d }); // w, d: espaço livre em volta do ponto (nos vãos de estante, largura e altura do vão)
+const grid = (x, y, z, w, d, nx, ny, max) => Array.from({ length: nx * ny }, (_, i) => spot(x + w * (i % nx + .5) / nx, y + d * ((i / nx | 0) + .5) / ny, z, 'top', max, w / nx, d / ny));
 const item = (x, y, z, w, d, h, svg, spots = [], more) => ({ b: [x, y, z, w, d, h], svg, spots, ...more });
 const cloths = (b, z, eL = [], eR = [], max = 40) => [...eL.map(t => spot(b[0] + b[2] * t, b[1] + b[3], z, 'edgeL', max)), ...eR.map(t => spot(b[0] + b[2], b[1] + b[3] * t, z, 'edgeR', max))]; // panos nas quinas da frente
 const cab = (x, y, w, d, h, col, { n = 2, cols = 1, side, nx = 1, ny = 1, max = 44, eL, eR, lid = lite(col, .22) } = {}) => item(x, y, 0, w, d, h, box(x + 2, y + 2, 0, w - 5, d - 5, h - 6, col) + (side ? onL(x + w - 3, y + d - 3, h - 6, drawers(d - 5, h - 12, dark(col, .1), n, cols)) : onR(x + 2, y + d - 3, h - 6, drawers(w - 5, h - 12, col, n, cols))) + box(x, y, h - 7, w, d, 7, lid), [...grid(x, y, h, w, d, nx, ny, max), ...cloths([x, y, w, d], h, eL, eR)]);
@@ -99,7 +99,7 @@ const bookcase = (x, y, w, d, h, col, cols, rows, fill, { side, top = 0, topMax 
   const L = (side ? d : w), cw = (L - 6) / cols, ch = (h - 10) / rows, spots = [], back = dark(col, .5);
   const cells = times(cols * rows, i => {
     const u = i % cols, v = i / cols | 0, X = 4 + u * cw, Y = 5 + v * ch, w1 = cw - 2, h1 = ch - 4, k = fill[i] || 's', zb = h - Y - h1, m = X + w1 / 2;
-    if (k === 's') spots.push(side ? spot(x + w - 5, y + d - m, zb + 2, 'top', max || Math.min(44, h1 - 2, w1)) : spot(x + m, y + d - 5, zb + 2, 'top', max || Math.min(44, h1 - 2, w1)));
+    if (k === 's') spots.push(side ? spot(x + w, y + d - m, zb + 1, 'cellR', 0, w1, h1) : spot(x + m, y + d, zb + 1, 'cellL', 0, w1, h1));
     return r(X, Y, w1, h1, back, 1) + flat(X, Y, w1, h1 * .28, '#00000030') + flat(X, Y, 5, h1, '#00000028') + `<path d="M${X} ${Y + h1}V${Y + h1 - 5}H${X + w1 - 6}L${X + w1} ${Y + h1}Z" fill="${lite(col, .12)}"/>`
       + (k === 'b' ? `<g transform="translate(${X + 1},${Y + h1 - 33})">${books(w1 - 3, i * 3 + 1, 31)}</g>` : k === 'k' ? r(X + 4, Y + h1 * .36, w1 - 8, h1 * .6, '#e8bd7c', 4) + times(3, j => ln(`M${X + 6} ${Y + h1 * (.52 + j * .14)}h${w1 - 12}`, '#b9843f', 1.6)) + r(m - 7, Y + h1 * .42, 14, 5, '#8a5a30', 2) : k === 'f' ? times(3, j => r(X + 5, Y + h1 - 10 - j * 9, w1 - 10, 9, ['#8fd0e8', '#ffd3dc', '#fff1c2'][(i + j) % 3], 4)) : '');
   });
@@ -107,23 +107,23 @@ const bookcase = (x, y, w, d, h, col, cols, rows, fill, { side, top = 0, topMax 
 };
 const cart = (x, y, w, d, zs, col, { nx = 2, max = 42, post = '#8a90ad', eR, eL, wheel = true } = {}) => { // carrinho ou estante aberta de prateleiras
   const T = zs[zs.length - 1], p = (a, b) => box(a, b, wheel ? 5 : 0, 5, 5, T + 4, post);
-  return item(x, y, 0, w, d, T + 9, (wheel ? [[x + 5, y + 5], [x + w - 5, y + 5], [x + 5, y + d - 5], [x + w - 5, y + d - 5]].map(q => cyl(...q, 0, 4, 6, '#4a4f5c')).join('') : '') + p(x, y) + p(x + w - 5, y) + zs.map((z, i) => box(x + 2, y + 2, z - 6, w - 4, d - 4, 6, col)).join('') + p(x, y + d - 5) + p(x + w - 5, y + d - 5), [...zs.flatMap((z, i) => Array.from({ length: nx }, (_, j) => spot(x + w * (j + .5) / nx, i === zs.length - 1 ? y + d * .5 : y + d - 8, z, 'top', i === zs.length - 1 ? max : Math.min(max, zs[i + 1] - z - 8)))), ...cloths([x, y, w, d], T, eL, eR)]);
+  return item(x, y, 0, w, d, T + 9, (wheel ? [[x + 5, y + 5], [x + w - 5, y + 5], [x + 5, y + d - 5], [x + w - 5, y + d - 5]].map(q => cyl(...q, 0, 4, 6, '#4a4f5c')).join('') : '') + p(x, y) + p(x + w - 5, y) + zs.map((z, i) => box(x + 2, y + 2, z - 6, w - 4, d - 4, 6, col)).join('') + p(x, y + d - 5) + p(x + w - 5, y + d - 5), [...zs.flatMap((z, i) => Array.from({ length: nx }, (_, j) => i === zs.length - 1 ? spot(x + w * (j + .5) / nx, y + d * .5, z, 'top', max, w / nx, d) : spot(x + w * (j + .5) / nx, y + d, z, 'cellL', 0, w / nx, zs[i + 1] - z - 6))), ...cloths([x, y, w, d], T, eL, eR)]);
 };
 const steps = (x, y, w, d, side, col, zs, n, max = 40) => { // degraus para plantas, sapatos...: do mais alto, no fundo, ao mais baixo
   const k = zs.length, D = (side ? w : d) / k;
-  return item(x, y, 0, w, d, zs[0], zs.map((z, i) => side ? box(x + i * D, y, 0, D, d, z, col) + onL(x + i * D + D, y + d, z, r(4, 4, d - 8, Math.max(6, z - (zs[i + 1] || 0) - 8), dark(col, .08), 2)) : box(x, y + i * D, 0, w, D, z, col) + onR(x, y + i * D + D, z, r(4, 4, w - 8, Math.max(6, z - (zs[i + 1] || 0) - 8), lite(col, .14), 2))).join(''), zs.flatMap((z, i) => Array.from({ length: n }, (_, j) => side ? spot(x + (i + .5) * D, y + d * (j + .5) / n, z, 'top', max) : spot(x + w * (j + .5) / n, y + (i + .5) * D, z, 'top', max))));
+  return item(x, y, 0, w, d, zs[0], zs.map((z, i) => side ? box(x + i * D, y, 0, D, d, z, col) + onL(x + i * D + D, y + d, z, r(4, 4, d - 8, Math.max(6, z - (zs[i + 1] || 0) - 8), dark(col, .08), 2)) : box(x, y + i * D, 0, w, D, z, col) + onR(x, y + i * D + D, z, r(4, 4, w - 8, Math.max(6, z - (zs[i + 1] || 0) - 8), lite(col, .14), 2))).join(''), zs.flatMap((z, i) => Array.from({ length: n }, (_, j) => side ? spot(x + (i + .5) * D, y + d * (j + .5) / n, z, 'top', max, D, d / n) : spot(x + w * (j + .5) / n, y + (i + .5) * D, z, 'top', max, w / n, D))));
 };
 const sofa = (x, y, w, d, col) => item(x, y, 0, w, d, 74, box(x, y, 0, w, 24, 74, col, 6) + box(x, y, 0, 22, d, 50, col, 6) + times(2, i => box(x + 22 + i * (w - 44) / 2, y + 24, 8, (w - 44) / 2, d - 26, 26, lite(col, .12), 6)) + box(x + 20, y + d - 8, 0, w - 40, 8, 15, dark(col, .08), 3) + box(x + w - 22, y, 0, 22, d, 50, col, 6), [...[.3, .68].map(t => spot(x + w * t, y + d * .62, 34, 'top', 52)), spot(x + w * .5, y + 25, 74, 'edgeL', 36), spot(x + w, y + d * .55, 50, 'edgeR', 44)]);
 
 // --- Paredes. side: 'L' ou 'R'; a: distância até o canto; tudo some no mapa quando a parede é baixa
 const wallAt = (side, a, z, dep, len, h, svg, spots, more) => !has(side) ? [] : item(...side === 'L' ? [0, a, z, dep, len, h] : [a, 0, z, len, dep, h], svg, spots, { hung: true, ...more });
 const shade = (side, a, z, len, h = 16) => `<g opacity=".16">${side === 'L' ? poly([pt(0, a + 2, z), pt(0, a + len + 3, z), pt(0, a + len - 3, z - h), pt(0, a + 6, z - h)], '#4a2550', 'none') : poly([pt(a, 0, z), pt(a + len + 8, 0, z), pt(a + len + 12, 0, z - h), pt(a + 8, 0, z - h)], '#4a2550', 'none')}</g>`;
-const shelf = (side, a, len, z, col, n, max = 38) => { const Z = dz(z), L = side === 'L', b = (t, h, w) => L ? box(0, a + t, Z - h, 18, w, h - 5, dark(col, .1)) : box(a + t, 0, Z - h, w, 18, h - 5, dark(col, .1)); return wallAt(side, a, Z - 6, 28, len, 6, shade(side, a, Z - 6, len, 20) + b(12, 20, 5) + b(len - 17, 20, 5) + (L ? box(0, a, Z - 6, 28, len, 6, col) : box(a, 0, Z - 6, len, 28, 6, col)), Array.from({ length: n }, (_, i) => { const p = a + len * (i + .5) / n; return L ? spot(15, p, z, 'top', max) : spot(p, 15, z, 'top', max); })); };
+const shelf = (side, a, len, z, col, n, max = 38) => { const Z = dz(z), L = side === 'L', b = (t, h, w) => L ? box(0, a + t, Z - h, 18, w, h - 5, dark(col, .1)) : box(a + t, 0, Z - h, w, 18, h - 5, dark(col, .1)); return wallAt(side, a, Z - 6, 28, len, 6, shade(side, a, Z - 6, len, 20) + b(12, 20, 5) + b(len - 17, 20, 5) + (L ? box(0, a, Z - 6, 28, len, 6, col) : box(a, 0, Z - 6, len, 28, 6, col)), Array.from({ length: n }, (_, i) => { const p = a + len * (i + .5) / n; return L ? spot(14, p, z, 'top', max, 28, len / n) : spot(p, 14, z, 'top', max, len / n, 28); })); };
 const rail = (side, a, len, z, n, max = 40, col = '#cdd6e0') => { const Z = dz(z), L = side === 'L', b = (t, x, w, h) => L ? box(x, a + t, Z - h, h > 5 ? 9 : 5, w, h, col) : box(a + t, x, Z - h, w, h > 5 ? 9 : 5, h, col); return wallAt(side, a, Z - 8, 14, len, 8, shade(side, a, Z - 4, len, 6) + b(0, 0, 6, 8) + b(len - 6, 0, 6, 8) + b(0, 8, len, 5), Array.from({ length: n }, (_, i) => { const p = a + len * (i + .5) / n; return L ? spot(13, p, z, 'edgeR', max) : spot(p, 13, z, 'edgeL', max); })); };
-const hooks = (side, a, len, z, col, n, max = 38) => { const Z = dz(z), L = side === 'L', w = i => len * (i + .5) / n, art = r(0, 0, len, 13, col, 4) + times(n, i => ln(`M${w(i)} 7v7q0 5 5 3`, '#5d4a45', 4.5) + ln(`M${w(i)} 7v7q0 5 5 3`, '#ffd97a', 2.4) + c(w(i), 6, 3, '#ffd97a')); return wallAt(side, a, Z - 13, 2, len, 13, shade(side, a, Z - 13, len, 5) + (L ? onL(1, a + len, Z, art) : onR(a, 1, Z, art)), Array.from({ length: n }, (_, i) => L ? spot(2, a + len - w(i), z - 12 - max * .46, 'wallL', max) : spot(a + w(i), 2, z - 12 - max * .46, 'wallR', max))); };
+const hooks = (side, a, len, z, col, n, max = 38) => { const Z = dz(z), L = side === 'L', w = i => len * (i + .5) / n, art = r(0, 0, len, 13, col, 4) + times(n, i => ln(`M${w(i)} 7v7q0 5 5 3`, '#5d4a45', 4.5) + ln(`M${w(i)} 7v7q0 5 5 3`, '#ffd97a', 2.4) + c(w(i), 6, 3, '#ffd97a')); return wallAt(side, a, Z - 13, 2, len, 13, shade(side, a, Z - 13, len, 5) + (L ? onL(1, a + len, Z, art) : onR(a, 1, Z, art)), Array.from({ length: n }, (_, i) => L ? spot(2, a + len - w(i), z - 11, 'wallL', max) : spot(a + w(i), 2, z - 11, 'wallR', max))); };
 const hang = (side, a, z, w, h, art, spots) => { const Z = dz(z), L = side === 'L'; return wallAt(side, a, Z - h, 1.5, w, h, `<g opacity=".15">${(L ? onL : onR)(...L ? [0, a + w, Z] : [a, 0, Z], flat(5, 6, w, h, '#4a2550', 3))}</g>` + (L ? onL(0, a + w, Z, art) : onR(a, 0, Z, art)), spots); };
-const nail = (side, a, z, max = 40) => { const [x, y] = side === 'L' ? pt(0, a, z + max * .42) : pt(a, 0, z + max * .42); return wallAt(side, a - 3, z, 1.5, 6, 6, c(x, y, 2.6, '#ffe9b0'), [side === 'L' ? spot(1, a, z, 'wallL', max) : spot(a, 1, z, 'wallR', max)]); };
-const win = (side, a, z, w, h, curtain, n = 2, max = 38) => { const s = z - h - 5, Z = dz(z) - h - 5, L = side === 'L'; return !has(side) ? [] : [wallAt(side, a - 20, dz(z) - h - 12, 1, w + 40, h + 12, (L ? onL(0, a + w, dz(z), windowArt(w, h, curtain)) : onR(a, 0, dz(z), windowArt(w, h, curtain)))), wallAt(side, a - 8, Z - 8, 24, w + 16, 8, shade(side, a - 8, Z - 8, w + 16, 14) + (L ? box(1, a - 8, Z - 8, 23, w + 16, 8, '#fffaf0') : box(a - 8, 1, Z - 8, w + 16, 23, 8, '#fffaf0')), Array.from({ length: n }, (_, i) => { const p = a + w * (i + .5) / n; return L ? spot(14, p, s, 'top', max) : spot(p, 14, s, 'top', max); }))]; };
+const nail = (side, a, z, max = 40) => { const [x, y] = side === 'L' ? pt(0, a, z + max * .42) : pt(a, 0, z + max * .42); return wallAt(side, a - 3, z, 1.5, 6, 6, c(x, y, 2.6, '#ffe9b0'), [side === 'L' ? spot(1, a, z + max * .42, 'wallL', max) : spot(a, 1, z + max * .42, 'wallR', max)]); };
+const win = (side, a, z, w, h, curtain, n = 2, max = 38) => { const s = z - h - 5, Z = dz(z) - h - 5, L = side === 'L'; return !has(side) ? [] : [wallAt(side, a - 20, dz(z) - h - 12, 1, w + 40, h + 12, (L ? onL(0, a + w, dz(z), windowArt(w, h, curtain)) : onR(a, 0, dz(z), windowArt(w, h, curtain)))), wallAt(side, a - 8, Z - 8, 24, w + 16, 8, shade(side, a - 8, Z - 8, w + 16, 14) + (L ? box(1, a - 8, Z - 8, 23, w + 16, 8, '#fffaf0') : box(a - 8, 1, Z - 8, w + 16, 23, 8, '#fffaf0')), Array.from({ length: n }, (_, i) => { const p = a + w * (i + .5) / n; return L ? spot(12, p, s, 'top', max, 25, w / n) : spot(p, 12, s, 'top', max, w / n, 25); }))]; };
 const mirrorArt = (w, h, q, col = '#f5c65b') => r(0, 0, w, h, col, q) + r(7, 7, w - 14, h - 14, '#d9f3fb', Math.max(0, q - 7)) + ln(`M${w * .26} ${h * .6}L${w * .62} ${h * .2}M${w * .36} ${h * .74}L${w * .74} ${h * .34}`, '#ffffff', 5);
 const scenery = `<svg x="5" y="5" width="82" height="52">${flat(0, 0, 82, 52, '#9fdcf5')}${c(62, 14, 8, '#ffd44d')}${el(20, 54, 38, 22, '#6cc04e')}${el(66, 56, 34, 18, '#4fa044')}</svg>`;
 const tuft = (x, y, z, h, col) => { const [a, b] = pt(x, y, z); return [[-1, .55], [1, .55], [-.6, .85], [.6, .85], [0, 1]].map(([k, l]) => `<path d="M${a} ${b}Q${a + k * h * .12} ${b - h * l * .7} ${a + k * h * .52} ${b - h * l}Q${a + k * h * .5 + h * .16} ${b - h * l * .45} ${a} ${b}Z" fill="${l > .8 ? lite(col, .14) : col}" stroke="${dark(col, .4)}" stroke-width="1.5"/>`).join(''); };
@@ -146,7 +146,29 @@ function floorSpots(ps, n = 10, max = 48) {
     const far = q => Math.min(1e4, ...out.map(o => Math.hypot(o[0] - q[0], (o[1] - q[1]) * 1.2))), best = free.reduce((a, b) => far(b) > far(a) ? b : a);
     if (far(best) < max) break; out.push(best);
   }
-  return out.map(([, , x, y]) => spot(Math.round(x), Math.round(y), 0, 'floor', max));
+  return out.map(([, , x, y]) => spot(Math.round(x), Math.round(y), 0, 'floor', max, 46, 46));
+}
+
+// Superfícies para o jogo, em 3D. top: [x, y, z, largura, profundidade, móvel]; cell: vão de estante [x, y, z, largura, altura, lado, móvel];
+// edge: quina para pendurar [x, y, z, lado, móvel]; wall: gancho [x, y, z, parede, móvel]; solid: volume de cada móvel, que nenhum objeto atravessa
+function places(ps) {
+  const top = [], cell = [], edge = [], wall = [], n = v => +v.toFixed(1);
+  ps.forEach((p, k) => {
+    const [bx, by, , bw, bd] = p.b, near = [];
+    for (const { at: [x, y, z], on, w, d } of p.spots) {
+      if (on === 'top') near.push([Math.max(bx, x - w / 2), Math.max(by, y - d / 2), Math.min(bx + bw, x + w / 2), Math.min(by + bd, y + d / 2), z]);
+      else if (/^cell/.test(on)) cell.push([n(x), n(y), n(z), n(w), n(d), on[4], k]);
+      else if (/^edge/.test(on)) edge.push([n(x), n(y), n(z), on[4], k]);
+      else if (/^wall/.test(on)) wall.push([n(x), n(y), n(z), on[4], k]);
+    }
+    for (let i = 0; i < near.length; i++) for (let j = 0; j < near.length; j++) { // lugares vizinhos do mesmo tampo viram uma superfície só
+      const a = near[i], b = near[j]; if (i === j || a[4] !== b[4] || a[0] > b[2] + 24 || b[0] > a[2] + 24 || a[1] > b[3] + 24 || b[1] > a[3] + 24) continue;
+      near[i] = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3]), a[4]]; near.splice(j, 1); i = -1; break;
+    }
+    for (const [a, b, c, d, z] of near) top.push([n(a), n(b), n(z), n(c - a), n(d - b), k]);
+  });
+  for (const { at: [x, y], w, d } of floorSpots(ps, 16)) top.push([x - w / 2, y - d / 2, 0, w, d, -1]);
+  return { top, cell, edge, wall, solid: ps.map(p => p.bare ? [0, 0, -9, 0, 0, 0] : p.b.map(n)) };
 }
 
 // Monta o cenário: tira do mapa o que não cabe no cômodo, põe as sombras no chão e desenha de trás para a frente
@@ -158,8 +180,8 @@ function scene(back, floor, list, ok) {
   const cast = ({ b: [x, y, z, w, d, h], bare }) => { if (z > 1 || bare) return ''; const a = Math.min(34, h * .34), e = a * .25; return poly([pt(x - 1, y), pt(x + w, y - 1), pt(x + w + a, y + e), pt(x + w + a, y + d + e + 3), pt(x + a, y + d + e + 4), pt(x - 1, y + d + 4)], '#4a2550', 'none'); };
   const dim = `<g opacity=".27" filter="url(#soft)">${out.map(cast).join('')}</g>`;
   const holds = ([, x, y, z]) => out.some(({ b: [a, b, t, w, d, h] }) => x >= a && x <= a + w && y >= b && y <= b + d && z > t && z <= t + h + 2);
-  if (MAP) ok = ok.filter(o => o[1] > 0 && o[1] < R - 10 && o[2] < R - 10 && o[3] + o[4] < 236 && (o[3] < 3 ? !out.some(({ b: [a, b, , w, d] }) => o[1] > a && o[1] < a + w && o[2] > b && o[2] < b + d) : holds(o)));
-  return { bg: back + floor + (MAP ? clip('sh', area, dim) : dim) + out.map(p => p.svg).join(''), ok, spots: MAP ? [] : [...out.flatMap(p => p.spots), ...floorSpots(out)], pieces: out };
+  if (MAP) ok = ok.filter(o => o[1] > 0 && o[1] < R - 10 && o[2] < R - 10 && o[3] + 50 < 236 && (o[3] < 3 ? !out.some(({ b: [a, b, , w, d] }) => o[1] > a && o[1] < a + w && o[2] > b && o[2] < b + d) : holds(o)));
+  return { bg: back + floor + (MAP ? clip('sh', area, dim) : dim) + out.map(p => p.svg).join(''), ok, spots: MAP ? [] : [...out.flatMap(p => p.spots), ...floorSpots(out, 16)], places: MAP ? null : places(out) };
 }
 
 // Ao ar livre: peças próprias. Só aparecem no mapa se couberem no terreno do cômodo.
@@ -186,7 +208,7 @@ const make = () => [
     arm(308, 112, 94, 88, 0, '#f0829a'), desk(122, 334, 104, 70, 58, '#d98d4c', { max: 42, eL: [.5], eR: [.55] }),
     crate(330, 330, 72, 58, 40, '#7cc3d8', { eR: [.5] }), pouf(320, 500, 38, 34, '#8f7bd6', 50),
     bookcase(462, 292, 108, 46, 96, '#e0975b', 2, 2, 'bssb', { top: 2 }), chest(470, 456, 120, 56, 44, '#c97a45', { pad: '#fff2c9', eL: [.5], max: 46 }),
-  ], [['luminaria-0-l', 35, 30, 56, 38], ['gato-dormindo', 135, 135, 51, 74], ['1f9f8-l', 352, 168, 34, 52], ['23f0-r', 30, 135, 78, 38], ['planta-1-r', 30, 179, 78, 48], ['livro-0-l', 233, 27, 72, 36], ['1f9e6_140-r', 380, 470, 0, 36], ['livro-1-r', 148, 369, 58, 36], ['1f9f6_120-r', 320, 500, 34, 42], ['1f3ae-l', 500, 484, 44, 42], ['1fa86-l', 489, 315, 96, 42], ['vela-0-l', 135, 15, 156, 34]]),
+  ], [['luminaria-0-l', 35, 30, 56], ['gato-2-l', 135, 135, 51], ['ursinho-0-l', 352, 168, 34], ['despertador-3-r', 30, 135, 78], ['planta-3-r', 30, 179, 78], ['livro-0-l', 233, 27, 72], ['meias-3-r', 380, 470, 0], ['livro-3-r', 148, 369, 58], ['novelo-3-r', 320, 500, 34], ['videogame-0-l', 500, 484, 44], ['boneca-0-l', 489, 315, 96], ['vela-0-l', 135, 15, 156]]),
   scene(shell('#fbe6bd', '#f1cf98', tiles('#f3b877', '#fbd7a2'), wallTiles(156, '#eaf4f2')), mat(290, 424, 170, 62, '#54a88f', '#d5efd9'), [ // Cozinha
     win('L', 84, 262, 92, 88), shelf('L', 194, 88, 168, '#d98d4c', 2), shelf('L', 194, 88, 226, '#d98d4c', 2, 36),
     shelf('R', 50, 96, 146, '#d98d4c', 2), shelf('R', 50, 96, 206, '#d98d4c', 2, 34), wallAt('R', 152, 186, 34, 66, 60, box(152, 0, 186, 66, 34, 20, '#b8c1cc') + box(168, 0, 206, 34, 24, 200, '#cdd5de'), []),
@@ -199,7 +221,7 @@ const make = () => [
     cab(296, 322, 136, 84, 76, '#54a88f', { n: 1, cols: 3, nx: 2, ny: 2, lid: '#fff8ec', eL: [.3], eR: [.55] }),
     stool(328, 454, 21, 48, '#c4733c', '#ff8f6b'), stool(396, 454, 21, 48, '#c4733c', '#ff8f6b'),
     bookcase(470, 292, 104, 46, 96, '#e39b55', 2, 2, 'sksb', { top: 2 }), chest(488, 462, 108, 56, 44, '#d98d4c', { pad: '#ff8f6b', eL: [.5] }),
-  ], [['1fad6-l', 170, 44, 85, 42], ['panela-1-r', 164, 172, 64, 46], ['1f35e-l', 82, 30, 85, 44], ['saleiro-0-l', 126, 30, 85, 34], ['1f36f-l', 30, 224, 85, 40], ['cafe-1-r', 220, 226, 64, 38], ['tomate-1-r', 143, 370, 32, 36], ['cenoura-1-r', 197, 371, 48, 40], ['1f9c0-r', 330, 343, 76, 40], ['1f373-l', 398, 385, 76, 46], ['lata-0-l', 74, 15, 146, 34], ['lata-2-l', 496, 315, 96, 38]]),
+  ], [['chaleira-0-l', 170, 44, 85], ['panela-3-r', 164, 172, 64], ['pao-0-l', 82, 30, 85], ['saleiro-0-l', 126, 30, 85], ['mel-0-l', 30, 224, 85], ['cafe-3-r', 220, 226, 64], ['tomate-1-r', 143, 370, 32], ['cenoura-1-r', 197, 371, 48], ['queijo-1-r', 330, 343, 76], ['frigideira-0-l', 398, 385, 76], ['lata-0-l', 74, 15, 146], ['lata-0-l', 496, 315, 96]]),
   scene(shell('#bfe8ee', '#9ad6e0', tiles('#ffffff', '#a8dcea', 40), wallTiles(156, '#dff5f7')), mat(108, 140, 150, 96, '#f58fa6', '#ffd3dc') + mat(300, 420, 170, 66, '#58a9c4', '#d3eef6'), [ // Banheiro
     hang('L', 90, 262, 78, 108, mirrorArt(78, 108, 36)), shelf('L', 194, 88, 192, '#58a9c4', 2), rail('L', 198, 82, 140, 2, 38),
     win('R', 92, 270, 86, 82), shelf('R', 204, 84, 146, '#58a9c4', 2), hooks('R', 206, 72, 238, '#ffffff', 2, 36),
@@ -211,7 +233,7 @@ const make = () => [
     item(116, 336, 0, 104, 58, 88, [[338, 88], [364, 66], [388, 44]].map(([y, z]) => box(116, y, 0, 6, 6, z, '#e8b98a') + box(214, y, 0, 6, 6, z, '#e8b98a') + box(116, y, z - 6, 104, 6, 6, '#f3d3ab')).join(''), [spot(143, 344, 88, 'edgeL', 38), spot(193, 344, 88, 'edgeL', 38), spot(143, 394, 44, 'edgeL', 38), spot(193, 394, 44, 'edgeL', 38)]),
     cart(306, 328, 106, 62, [18, 66], '#ffffff', { eR: [.5] }), stool(322, 500, 28, 38, '#d98d4c', '#f58fa6', 46),
     bookcase(466, 292, 106, 46, 96, '#8fcfe0', 2, 2, 'fssk', { top: 2 }), crate(432, 482, 66, 58, 44, '#e8bd7c', { eL: [.5] }), pouf(560, 474, 30, 30, '#58a9c4', 44),
-  ], [['1faa5-r', 30, 78, 78, 38], ['locao-1-r', 30, 168, 78, 40], ['1f986-l', 164, 48, 56, 46], ['sabonete-1-r', 337, 359, 66, 36], ['balde-1-r', 200, 262, 0, 46], ['papel-0-l', 387, 359, 66, 36], ['esponja-1-r', 322, 500, 38, 42], ['1fa9e-l', 493, 315, 96, 42], ['1f484-r', 15, 216, 192, 32], ['locao-0-l', 225, 15, 146, 34]]),
+  ], [['escova-3-r', 30, 78, 78], ['locao-3-r', 30, 168, 78], ['pato-0-l', 164, 48, 56], ['sabonete-3-r', 337, 359, 66], ['balde-3-r', 200, 262, 0], ['papel-0-l', 387, 359, 66], ['esponja-1-r', 322, 500, 38], ['espelho-0-l', 493, 315, 96], ['batom-1-r', 15, 216, 192], ['locao-0-l', 225, 15, 146]]),
   scene(shell('#ffd48a', '#f5b568', wood('#b9683f'), stripes('#ffffff', .1)), mat(98, 128, 196, 176, '#e2574c', '#ffe2b0') + mat(396, 410, 150, 160, '#4f8fe0', '#d8e8fb'), [ // Sala
     win('L', 158, 262, 96, 116, '#e2574c'), shelf('L', 22, 96, 172, '#b9683a', 2, 40),
     hang('R', 128, 246, 92, 62, pic(92, 62, scenery)), shelf('R', 72, 170, 140, '#b9683a', 3),
@@ -220,7 +242,7 @@ const make = () => [
     desk(120, 168, 124, 88, 42, '#d98d4c', { nx: 2, ny: 2, max: 42 }), arm(312, 124, 94, 88, 0, '#f3b23a'), arm(112, 304, 88, 92, 1, '#6cb98a'),
     chest(296, 322, 128, 70, 50, '#a65c31', { nx: 2, eL: [.5], eR: [.5], max: 46 }), crate(480, 296, 62, 62, 40, '#e8bd7c', { eR: [.5] }), pouf(508, 404, 32, 32, '#e2574c', 46),
     bookcase(290, 462, 46, 108, 100, '#d5803f', 2, 2, 'sbbs', { side: 1, top: 2 }), round(484, 520, 42, 48, '#c4733c', 2, 42),
-  ], [['tv-1-r', 31, 172, 58, 62], ['relogio-1-r', 31, 84, 58, 42], ['buque-1-r', 151, 190, 42, 48], ['camera-1-r', 213, 234, 42, 38], ['gato-sentado', 160, 66, 34, 62], ['1f3b8-l', 432, 210, 0, 64], ['vaso-0-l', 286, 40, 50, 48], ['radio-1-r', 328, 357, 50, 46], ['dado-1-r', 466, 520, 48, 34], ['vela-2-l', 100, 15, 140, 34], ['260e-r', 313, 489, 100, 42]]),
+  ], [['tv-1-r', 31, 172, 58], ['relogio-1-r', 31, 84, 58], ['buque-1-r', 151, 190, 42], ['camera-0-r', 213, 234, 42], ['gato-0-l', 160, 66, 34], ['guitarra-0-l', 432, 210, 0], ['vaso-0-l', 286, 40, 50], ['radio-1-r', 328, 357, 50], ['dado-3-r', 466, 520, 48], ['vela-0-l', 100, 15, 140], ['telefone-3-r', 313, 489, 100]]),
   scene(shell('#b9c7f5', '#97a8e6', wood('#c98452'), stripes('#ffffff', .08)), mat(112, 124, 176, 180, '#6a5cc4', '#d8d2fa') + mat(290, 424, 190, 96, '#e2574c', '#ffd9cf'), [ // Escritório
     win('L', 88, 262, 100, 104, '#ffe19a'), shelf('L', 214, 84, 148, '#c4733c', 2),
     bookcase(76, 0, 156, 38, 212, '#c4733c', 3, 4, 'bsbsbsbsbsbk', { max: 40 }), hang('R', 236, 240, 58, 74, r(0, 0, 58, 74, '#c98247', 3) + r(5, 5, 48, 64, '#e8c08c', 1) + r(10, 10, 15, 13, '#fff6a8') + r(32, 52, 15, 13, '#ffc2d0'), [spot(265, 2, 203, 'wallR', 38)]),
@@ -231,7 +253,7 @@ const make = () => [
     cab(306, 114, 84, 60, 64, '#c4733c', { n: 2, nx: 2, max: 40, eR: [.55] }), arm(112, 304, 88, 92, 1, '#4f8fe0'),
     desk(294, 320, 138, 92, 62, '#dd8f4e', { nx: 2, ny: 2, max: 46, eL: [.5], eR: [.55] }), crate(290, 492, 62, 56, 38, '#d9a05c'), pouf(396, 490, 30, 40, '#6a5cc4', 44),
     bookcase(466, 292, 108, 46, 100, '#c4733c', 2, 2, 'bssb', { top: 2 }), chest(486, 458, 112, 56, 46, '#8a5a8f', { eL: [.5] }),
-  ], [['notebook-1-r', 34, 150, 74, 56], ['1f52c-r', 32, 82, 74, 46], ['1f3c6-l', 30, 222, 74, 42], ['globo-0-l', 266, 28, 96, 40], ['1f392-r', 150, 352, 34, 50], ['maleta-1-r', 250, 380, 0, 46], ['impressora-0-l', 327, 144, 64, 42], ['pasta-1-r', 328, 343, 62, 42], ['1f50d-l', 398, 389, 62, 38], ['livro-3-r', 15, 227, 172, 34]]),
+  ], [['notebook-1-r', 34, 150, 74], ['microscopio-1-r', 32, 82, 74], ['trofeu-0-l', 30, 222, 74], ['globo-0-l', 266, 28, 96], ['mochila-1-r', 150, 352, 34], ['maleta-1-r', 250, 380, 0], ['impressora-0-l', 327, 144, 64], ['pasta-3-r', 328, 343, 62], ['lupa-0-l', 398, 389, 62], ['livro-3-r', 15, 227, 172]]),
   scene(MAP ? shell('#f2d3a2', '#e2bb84', wood('#cf8a52')) : flat(-10, -10, 540, 520, 'url(#gs)') + c(196, 270, 26, '#ffe066') + [[70, 262, 42], [150, 300, 30], [500, 270, 34]].map(([x, y, q]) => el(x, y, q, q * .36, '#ffffff', '#ffffff')).join('') + [[-6, 490, 78, '#7ecb58'], [90, 440, 64, '#69b94c'], [185, 408, 54, '#7ecb58'], [345, 402, 56, '#69b94c'], [438, 440, 66, '#7ecb58'], [530, 490, 74, '#5cab46']].map(a => bush(...a)).join('') + poly([pt(-14, -14, -4), pt(420, -14, -4), pt(420, 420, -4), pt(-14, 420, -4)], '#a8653a', 'none') + wood('#cf8a52'),
     mat(108, 124, 190, 186, '#4fa58c', '#c9ecd0') + mat(300, 410, 176, 76, '#e2574c', '#ffe2b0'), [ // Varanda
       only(item(-2, 0, 0, 12, 352, 80, times(12, i => box(1, i * 30 + 14, 0, 6, 6, 72, '#ffffff')) + box(-2, 10, 72, 12, 342, 8, '#ffffff'), [spot(10, 40, 79, 'edgeR', 40), spot(10, 266, 79, 'edgeR', 38)])),
@@ -243,7 +265,7 @@ const make = () => [
       cart(314, 114, 86, 56, [18, 68], '#c98247', { post: '#b9683a', wheel: false, eR: [.55] }), arm(124, 316, 84, 82, 1, '#c98f52', { h: 70, a: 46 }),
       item(294, 326, 0, 136, 66, 40, box(294, 326, 0, 136, 66, 40, '#c9724a') + poly([pt(300, 332, 40), pt(424, 332, 40), pt(424, 386, 40), pt(300, 386, 40)], '#6b4030') + times(9, i => tuft(310 + i * 13, 338 + (i * 5) % 9, 40, 15, '#5cab46')), [spot(318, 366, 40, 'top', 44), spot(362, 366, 40, 'top', 44), spot(406, 366, 40, 'top', 44), spot(362, 392, 39, 'edgeL', 38)]),
       crate(288, 484, 62, 58, 38, '#d9a05c', { eL: [.5] }), stump(396, 480, 28, 36), steps(466, 288, 108, 70, 0, '#c98247', [66, 34], 2, 42), desk(474, 456, 124, 64, 42, '#d98d4c', { nx: 2, max: 46, eL: [.5], eR: [.5] }),
-    ], [['planta-3-r', 30, 109, 66, 52], ['1f335-r', 30, 160, 66, 50], ['1f33b-r', 30, 211, 66, 52], ['gato-brincando', 235, 300, 0, 72], ['balde-3-r', 251, 380, 0, 46], ['1f98b_200-r', 196, 200, 52, 36], ['1f339-r', 318, 366, 40, 44], ['1f344_220-r', 362, 366, 40, 38], ['1f33c-l', 406, 366, 40, 44], ['1f3ee-l', 493, 305, 66, 42], ['1f9fa-l', 505, 488, 42, 46]]),
+    ], [['planta-3-r', 30, 109, 66], ['cacto-3-r', 30, 160, 66], ['girassol-1-r', 30, 211, 66], ['gato-0-l', 235, 300, 0], ['balde-3-r', 251, 380, 0], ['borboleta-3-r', 196, 200, 52], ['rosa-3-r', 318, 366, 40], ['cogumelo-1-r', 362, 366, 40], ['margarida-0-l', 406, 366, 40], ['lanterna-0-l', 493, 305, 66], ['cesta-0-l', 505, 488, 42]]),
   scene(shell('#f3c1e2', '#dfa0cd', wood('#e0a878'), stripes('#ffffff', .13)), mat(104, 118, 190, 190, '#a569c9', '#f3dcf8') + mat(290, 426, 190, 100, '#f0729c', '#ffe1ec'), [ // Closet
     item(0, 0, 0, 255, 48, 236, box(0, 0, 0, 255, 48, 236, '#fff2e2') + onR(0, 48, 236, r(6, 8, 76, 220, '#c79a7c', 1) + r(88, 8, 78, 220, '#c79a7c', 1) + r(172, 8, 77, 220, '#c79a7c', 1) + [6, 88, 172].map(x => flat(x, 8, 78, 20, '#00000022') + flat(x, 8, 6, 220, '#0000001c')).join('') + [6, 172].map(x => ln(`M${x} 26H${x + 76}`, '#f5cf6b', 4)).join('')
       + times(5, i => `<path d="M${14 + i * 13} 32l9 -4l9 4l3 ${70 + i % 2 * 26}h-24z" fill="${['#e2574c', '#4f8fe0', '#ffcf4a', '#54b06a', '#ff8aa0'][i]}" stroke="#6b3048" stroke-width="1.4"/>`)
@@ -255,7 +277,7 @@ const make = () => [
     cab(112, 308, 60, 96, 62, '#fff2e2', { n: 2, cols: 2, side: 1, ny: 2, lid: '#ffffff', max: 42 }), stool(214, 356, 24, 38, '#c98247', '#f0729c', 42),
     cab(300, 318, 134, 90, 70, '#f7d9ea', { n: 2, cols: 2, nx: 2, ny: 2, lid: '#ffffff', eL: [.5], eR: [.55] }), steps(290, 474, 116, 62, 0, '#e0a878', [42, 20], 2, 42),
     bookcase(466, 292, 108, 46, 100, '#fff2e2', 2, 2, 'fssk', { top: 2 }), crate(448, 480, 60, 54, 38, '#ff9ec2', { fill: '#8a3a66' }), pouf(562, 470, 30, 34, '#a569c9', 44),
-  ], [['1f452-r', 29, 87, 68, 44], ['1f48d-l', 29, 129, 68, 32], ['1f45c-r', 29, 171, 68, 44], ['1f460-r', 184, 200, 34, 44], ['1f45f-r', 319, 520, 20, 42], ['1f462-l', 326, 146, 12, 40], ['1f451-l', 333, 340, 70, 42], ['1f9e2_160-r', 15, 218, 164, 38], ['1f453-r', 142, 332, 62, 38]]),
+  ], [['chapeu-3-r', 29, 87, 68], ['anel-0-l', 29, 129, 68], ['bolsa-1-r', 29, 171, 68], ['salto-1-r', 184, 200, 34], ['tenis-1-r', 319, 520, 20], ['bota-0-l', 326, 146, 12], ['coroa-0-l', 333, 340, 70], ['bone-3-r', 15, 218, 164], ['oculos-3-r', 142, 332, 62]]),
   scene(shell('#7fbf9a', '#61a681', wood('#a85a3a'), stripes('#ffffff', .1)), mat(104, 128, 196, 182, '#d63f45', '#fff1dc') + mat(392, 436, 168, 130, '#3f9e57', '#e4f4d8'), [ // Natal
     win('L', 194, 268, 90, 104, '#d63f45'),
     shelf('R', 224, 68, 150, '#c98247', 2, 34), hooks('R', 224, 66, 238, '#c98247', 2, 36),
@@ -267,7 +289,7 @@ const make = () => [
     item(296, 320, 0, 136, 90, 58, legs(299, 323, 130, 84, 50, '#a65c31', 7) + box(296, 320, 44, 136, 90, 14, '#e2453f') + onR(296, 410, 46, times(9, i => `<path d="M${i * 15 + .5} 0h15l-7.500 10z" fill="#e2453f" stroke="#8a2540" stroke-width="1.2"/>`)) + onL(432, 410, 46, times(6, i => `<path d="M${i * 15} 0h15l-7.500 10z" fill="#c23638" stroke="#8a2540" stroke-width="1.2"/>`)) + poly([pt(334, 318, 58), pt(394, 318, 58), pt(394, 412, 58), pt(334, 412, 58)], '#fff6e6', '#d9b9a0'), [...grid(296, 320, 58, 136, 90, 2, 2, 46), spot(364, 410, 57, 'edgeL', 38), spot(432, 366, 57, 'edgeR', 38)]),
     crate(482, 292, 60, 62, 42, '#c98247', { eR: [.5] }), pouf(512, 402, 31, 36, '#e7a468', 46),
     bookcase(290, 462, 46, 108, 100, '#c98247', 2, 2, 'sbks', { side: 1, top: 2 }), chest(436, 498, 112, 56, 44, '#a65c31', { pad: '#fff1dc', eL: [.5] }),
-  ], [['presente-1-r', 95, 185, 0, 50], ['presente-3-r', 106, 236, 0, 46], ['presente-0-l', 280, 232, 0, 42], ['1f514-l', 100, 26, 130, 38], ['26c4-l', 194, 26, 130, 42], ['gato-dormindo', 215, 300, 0, 76], ['1f9f8_300-l', 358, 178, 34, 52], ['biscoito-1-r', 163, 205, 42, 36], ['treno-1-r', 464, 526, 44, 48], ['1f36d-r', 313, 489, 100, 40]]),
+  ], [['presente-3-r', 95, 185, 0], ['presente-1-r', 106, 236, 0], ['presente-0-l', 280, 232, 0], ['sino-0-l', 100, 26, 130], ['neve-0-l', 194, 26, 130], ['gato-2-l', 215, 300, 0], ['ursinho-0-l', 358, 178, 34], ['biscoito-1-r', 163, 205, 42], ['treno-1-r', 464, 526, 44], ['pirulito-3-r', 313, 489, 100]]),
   scene(MAP ? clip('fl', area, poly(area, '#8bd355', 'none') + times(40, i => { const [a, b] = pt((i * 71) % 330, (i * 53) % 330); return ln(`M${a} ${b}q3 -9 5 -1q3 -8 6 0`, i % 2 ? '#6fb344' : '#b4e67e', 2); })) : flat(-10, -10, 540, 520, 'url(#gs)') + [[90, 262, 44], [250, 290, 34], [430, 250, 40]].map(([x, y, q]) => el(x, y, q, q * .34, '#ffffff', '#ffffff')).join('') + [[-10, 440, 80, '#6fbf50'], [80, 415, 62, '#5cab46'], [170, 400, 54, '#6fbf50'], [262, 396, 52, '#5cab46'], [350, 402, 56, '#6fbf50'], [440, 416, 64, '#5cab46'], [534, 440, 80, '#6fbf50']].map(a => bush(...a)).join('')
     + `<path d="M-10 462Q260 408 530 462V1050H-10Z" fill="#93d35c" stroke="#5a9a3c" stroke-width="2"/>` + times(7, i => el((i * 197) % 520, 500 + (i * 173) % 520, 90, 26, i % 2 ? '#a3de6b' : '#88c953', 'none')) + times(130, i => ln(`M${(i * 97) % 520} ${486 + (i * 61) % 550}q3 -9 5 -1q3 -8 6 0`, i % 2 ? '#6fb344' : '#b4e67e', 2)) + times(34, i => { const x = (i * 83) % 510 + 5, y = 490 + (i * 137) % 540, f = ['#ffffff', '#ffd44d', '#ff8aa0'][i % 3]; return times(5, k => `<circle cx="${x + Math.cos(k * 1.257) * 3}" cy="${y + Math.sin(k * 1.257) * 2.4}" r="2" fill="${f}"/>`) + `<circle cx="${x}" cy="${y}" r="1.7" fill="#f59a1e"/>`; }),
     '', [ // Piquenique
@@ -281,7 +303,7 @@ const make = () => [
       item(312, 118, 0, 88, 58, 62, desk(312, 118, 88, 58, 62, '#d98d4c').svg + onF(317, 124, 62, plaid(78, 40, '#4f8fe0')), [spot(334, 147, 62, 'top', 42), spot(378, 147, 62, 'top', 42), spot(356, 176, 61, 'edgeL', 38), spot(400, 150, 61, 'edgeR', 38)]),
       cloth(300, 330, 150, 132, plaid(150, 132, '#4f8fe0'), 2, 2, 48), log(270, 492, 122, 32, 30, 2), crate(478, 290, 84, 56, 44, '#d9a05c', { eL: [.3], eR: [.5], max: 46 }), rock(500, 396, 24, 30),
       item(470, 470, 0, 108, 60, 38, desk(470, 470, 108, 60, 38, '#c4733c').svg, [spot(497, 500, 38, 'top', 46), spot(551, 500, 38, 'top', 46), spot(524, 530, 37, 'edgeL', 38)]),
-    ], [['1f9fa-r', 222, 250, 1, 66], ['1f349-r', 155, 241, 1, 50], ['1f34e-r', 155, 298, 1, 38], ['1f96a-l', 289, 240, 1, 46], ['1f9c1_120-r', 222, 304, 1, 40], ['suco-1-r', 284, 300, 1, 42], ['biscoito-0-l', 127, 130, 56, 38], ['1f354-l', 337, 363, 1, 46], ['rosquinha-0-l', 412, 429, 1, 42], ['1f964-l', 334, 147, 62, 40], ['1f34c-l', 520, 322, 42, 44]]),
+    ], [['cesta-1-r', 222, 250, 1], ['melancia-1-r', 155, 241, 1], ['maca-3-r', 155, 298, 1], ['sanduiche-0-l', 289, 240, 1], ['cupcake-3-r', 222, 304, 1], ['suco-1-r', 284, 300, 1], ['biscoito-0-l', 127, 130, 56], ['hamburguer-0-l', 337, 363, 1], ['rosquinha-0-l', 412, 429, 1], ['refri-0-l', 334, 147, 62], ['banana-0-l', 520, 322, 42]]),
   scene(MAP ? clip('fl', area, poly(area, '#ffdf9b', 'none') + times(50, i => c(...pt((i * 71) % 330, (i * 53) % 330), 1.3, '#e9b863'))) : flat(-10, -10, 540, 336, 'url(#gs)') + c(430, 258, 26, '#ffe066') + [[90, 262, 46], [290, 282, 34]].map(([x, y, q]) => el(x, y, q, q * .34, '#ffffff', '#ffffff')).join('') + flat(-10, 325, 540, 230, '#25b6cf') + flat(-10, 325, 540, 34, '#1b9fc0') + times(26, i => ln(`M${(i * 89) % 520} ${342 + (i * 23) % 110}q9 -6 18 0t18 0`, '#8fe6ee', 2.6)) + `<path d="M14 336h34l-7 12h-22z" fill="#e2574c" stroke="#7d2438" stroke-width="1.6"/><path d="M30 334V298L52 330Z" fill="#fffaf0" stroke="#7d6a5a" stroke-width="1.6"/>`
     + `<path d="M-10 478Q80 436 170 450T360 428T530 412V1050H-10Z" fill="#ffffff"/><path d="M-10 488Q80 446 170 460T360 438T530 422V1050H-10Z" fill="#f0c877"/><path d="M-10 510Q90 466 180 480T370 458T530 442V1050H-10Z" fill="#ffdf9b"/>` + times(8, i => ln(`M${(i * 173) % 460} ${560 + (i * 131) % 440}q30 -9 60 0t50 0`, '#f3cb80', 4)) + times(130, i => `<circle cx="${(i * 71) % 520}" cy="${500 + (i * 53) % 540}" r="1.4" fill="#e9b863"/>`),
     '', [ // Praia
@@ -295,7 +317,7 @@ const make = () => [
       rock(284, 474, 28, 32), rock(320, 546, 22, 24, '#c2b8ae'), cloth(382, 452, 78, 128, towel(78, 128, '#ff6f8f', '#fff6e6'), 1, 2, 50),
       item(446, 276, 0, 126, 74, 36, box(446, 276, 0, 126, 74, 36, '#e2574c', 12) + poly([pt(458, 286, 36), pt(560, 286, 36), pt(560, 340, 36), pt(458, 340, 36)], '#8a5530') + poly([pt(458, 286, 36), pt(560, 286, 36), pt(560, 296, 36), pt(468, 296, 36), pt(468, 340, 36), pt(458, 340, 36)], '#6b4030', 'none') + box(490, 284, 32, 12, 58, 6, '#e9bd84') + box(530, 284, 32, 12, 58, 6, '#e9bd84') + onR(454, 351, 26, flat(0, 0, 112, 5, '#fffaf0', 2)), [spot(474, 318, 34, 'top', 42), spot(514, 318, 34, 'top', 42), spot(551, 318, 34, 'top', 38), spot(500, 350, 34, 'edgeL', 38), spot(572, 312, 34, 'edgeR', 36)]),
       log(488, 482, 104, 34, 28, 2), item(500, 396, 0, 44, 44, 34, cyl(522, 418, 0, 24, 14, '#f0c877') + cyl(522, 418, 14, 15, 14, '#f5d38c') + cyl(504, 418, 14, 5, 12, '#f0c877') + cyl(530, 434, 12, 5, 14, '#f0c877'), []),
-    ], [['boia-0-l', 198, 145, 1, 54], ['bolao-1-r', 240, 296, 0, 46], ['1f576-l', 276, 128, 42, 38], ['1f41a_60-r', 198, 219, 1, 38], ['1f980-r', 260, 440, 0, 44], ['1f965-r', 97, 217, 38, 38], ['chinelo-1-r', 421, 516, 1, 42], ['1f379-l', 216, 44, 82, 42], ['1f93f-l', 514, 318, 34, 40], ['1fab8_310-r', 320, 546, 19, 36]]),
+    ], [['boia-0-l', 198, 145, 1], ['bola-1-r', 240, 296, 0], ['oculosol-0-l', 276, 128, 42], ['concha-3-r', 198, 219, 1], ['caranguejo-1-r', 260, 440, 0], ['coco-1-r', 97, 217, 38], ['chinelo-3-r', 421, 516, 1], ['drinque-0-l', 216, 44, 82], ['snorkel-0-l', 514, 318, 34], ['coral-1-r', 320, 546, 19]]),
 ];
 const rooms = MODE => { MAP = MODE; const out = make(); const f = front(); MAP = null; return out.map(q => ({ ...q, front: f })); };
 module.exports = Object.assign(rooms(null), { pt, map: rooms, R, W, HGT, DEFS, art: { poly, box, cyl, onF, onL, onR, r, c, el, ln, flat, times, bush, shadow, clip, lite, dark, legs, lowL } });

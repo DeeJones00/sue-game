@@ -2,7 +2,7 @@
 // pedem ou, se não houver, o que libera na hora algo pedido. Quanto mais ele perde, mais a fase exige planejar.
 // Uso: node tools/pick-levels.js
 const fs = require('fs'), root = require('path').join(__dirname, '..'), read = f => fs.readFileSync(`${root}/${f}`, 'utf8');
-const g = new Function(`const self = {}, SEEDS = [];${read('sprites.js')};const SPRITES = self.SPRITES;${read('spots.js')};${read('art.js')};${read('core.js')};return { rng, trySeed, start, take, won, isFree, wanted, suggest }`)();
+const g = new Function(`const self = {}, SEEDS = [];${read('sprites.js')};const { SPRITES, KINDS, PX } = self;${read('spots.js')};${read('art.js')};${read('core.js')};return { rng, trySeed, start, take, won, isFree, wanted, suggest }`)();
 const LEVELS = 150, TRIES = 120, GAMES = 40;
 const goal = n => n === 0 ? .1 : n === 1 ? .3 : n === 2 ? .45 : n < 5 ? .6 : n < 15 ? .75 : .85; // quanto o jogador atento deve perder
 
@@ -16,7 +16,7 @@ function plays(L, rand, attentive) {
 }
 function pick(n) {
   let best = null, solved = 0;
-  for (let t = 0; t < TRIES; t++) {
+  for (let t = 0; t < TRIES || ((!best || best.off > .25) && t < TRIES * 5); t++) {
     const L = g.trySeed(n, t); if (!L) continue; solved++;
     const rand = g.rng(t + 1); let lost = 0; for (let k = 0; k < GAMES; k++) lost += !plays(L, rand, true);
     const off = Math.abs(lost / GAMES - goal(n)); if (!best || off < best.off) best = { off, t, lost: lost / GAMES, L };

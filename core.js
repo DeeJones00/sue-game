@@ -80,51 +80,75 @@ function overlaps(low, high) { // qualquer sobreposição visível bloqueia (1,5
 }
 
 const TOP = 350; // acima disso ficam as caixas
-const clear = (x, y) => x > 48 && x < SCENE.w - 48 && y > TOP + 22 && y < SCENE.h - 34 && !(y > SCENE.h - 135 && Math.abs(x - SCENE.w / 2) > SCENE.w / 2 - 128); // fora das caixas e dos botões
-const SURFACE = { flat: ['top', 'floor'], stand: ['top', 'floor'], left: ['top', 'floor'], right: ['top', 'floor'], drapeL: ['edgeL'], drapeR: ['edgeR'], wall: ['wallL', 'wallR'] };
-const poseOf = id => POSE[id] || 'stand', hangs = id => poseOf(id).startsWith('drape') || poseOf(id) === 'wall';
-// Espalha a bagunça: parte dos objetos se acomoda nos móveis, no lugar que combina com cada um; o resto se amontoa em cima deles
-function scatter(all, spots, big, rand, mix) {
-  const pick = a => a[rand() * a.length | 0], items = [], stacks = [];
-  spots = mix(spots); const roots = Math.min(spots.length, Math.round(all.length * .46));
-  const add = (kind, id, x, y, r, key, max) => {
-    const [w, h, , [sw, sh], [ax, ay]] = SPRITES[id], s = big * (SCALE[kind] || 1), z = Math.min(s / Math.sqrt(sw * sh), s * 1.25 / Math.max(sw, sh), (max || 99) * 1.25 / Math.max(sw, sh));
-    const o = { kind, id, x: x + (w / 2 - ax) * z, y: y + (h / 2 - ay) * z, r, w: w * z, h: h * z, key }; // x, y chegam como ponto de apoio e viram centro
-    const side = hangs(id) ? 0 : Math.max(26 + o.w / 2 - o.x, 0) || Math.min(SCENE.w - 26 - o.w / 2 - o.x, 0); // nada cortado na borda da tela
-    o.x += side; o.px = x + side; o.py = y; items.push(o); return o;
+const iso = (x, y, z) => [SCENE.w / 2 + (x - y) * .866, SCENE.y0 + (x + y) * .5 - z]; // do cômodo em 3D para a tela
+// Caixas em 3D: [x0, y0, z0, x1, y1, z1]
+const hits = (a, b, g) => a[0] < b[3] - g && b[0] < a[3] - g && a[1] < b[4] - g && b[1] < a[4] - g && a[2] < b[5] - .5 && b[2] < a[5] - .5;
+const behind = (a, b) => (a[3] <= b[0] + 1 || a[4] <= b[1] + 1 || a[5] <= b[2] + 1) && !(b[3] <= a[0] + 1 || b[4] <= a[1] + 1 || b[5] <= a[2] + 1);
+const hull = ([a, b, c, d, e, f]) => [[a, b, f], [d, b, f], [d, b, c], [d, e, c], [a, e, c], [a, e, f]].map(p => iso(...p));
+const inHull = (H, x, y) => H.every((a, i) => { const b = H[(i + 1) % 6]; return (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]) > 0; });
+const solidsOf = room => PLACES[room].hulls ||= PLACES[room].solid.map(([x, y, z, w, d, h]) => { const b = [x, y, z, x + w, y + d, z + h]; return [b, hull(b)]; });
+
+// Espalha a bagunça como no mundo real: cada objeto ocupa um volume, apoiado num móvel, no chão ou em cima de outro de topo plano, ou pendurado numa quina ou parede
+function scatter(all, room, size, rand, mix) {
+  const P = PLACES[room], solids = solidsOf(room), items = [], pick = a => a[rand() * a.length | 0];
+  const side = id => id.split('-')[2], put = (kind, id, X, Y, Z, own) => { // devolve o objeto se couber ali e ficar à vista
+    const [w, h, , [sw, sh], [ax, ay], [x0, y0, z0, x1, y1, z1]] = SPRITES[id], [sx, sy] = iso(X, Y, Z), k = size / PX;
+    const o = { kind, id, x: sx + (w / 2 - ax) * k, y: sy + (h / 2 - ay) * k, r: 0, w: w * k, h: h * k, box: [X + x0 * size, Y + y0 * size, Z + z0 * size, X + x1 * size, Y + y1 * size, Z + z1 * size], at: [X, Y, Z], own };
+    const L = o.x - sw * k / 2, R = o.x + sw * k / 2, T = o.y - sh * k / 2, B = o.y + sh * k / 2;
+    if (L < 24 || R > SCENE.w - 24 || T < TOP + 8 || B > SCENE.h - 14 || (B > SCENE.h - 112 && (L < 104 || R > SCENE.w - 104))) return null; // caixas, botões e bordas da tela
+    const pts = [[o.x, T + 5], [L + 6, o.y], [R - 6, o.y], [o.x, o.y], [o.x, B - 5]];
+    for (let i = 0; i < solids.length; i++) if (i !== own) { const [b, H] = solids[i]; if (hits(o.box, b, 3) || (!behind(b, o.box) && pts.some(p => inHull(H, ...p)))) return null; } // dentro ou atrás de um móvel
+    return o;
   };
-  // primeiro o que combina com um lugar livre, dando preferência ao que se pendura; o que sobra vai para as pilhas
-  const rest = [], only = k => KINDS[k].every(hangs);
-  for (const kind of [...all].sort((a, b) => only(b) - only(a))) {
-    const ids = mix(KINDS[kind]).sort((a, b) => hangs(b) - hangs(a));
-    if (items.length < roots) {
-      let found; for (const id of ids) { const k = spots.findIndex(s => SURFACE[poseOf(id)].includes(s[2])); if (k >= 0) { found = [id, spots.splice(k, 1)[0]]; break; } }
-      if (found) { const [id, [x, y, , max]] = found, o = add(kind, id, x, y, 0, y, max); if (!hangs(id)) stacks.push([o]); continue; }
+  const room4 = (o, under) => items.every(q => q === under || q.hang || !hits(o.box, q.box, 4 + Math.min(o.box[3] - o.box[0], o.box[4] - o.box[1], q.box[3] - q.box[0], q.box[4] - q.box[1]) * .2));
+  const spots = mix([...P.edge.map(e => ['d' + e[3].toLowerCase(), e]), ...P.wall.map(e => [e[3] === 'L' ? 'wl' : 'wr', e])]);
+  let hung = Math.round(all.length * .2);
+  const area = P.top.map(t => t[3] * t[4] * (t[5] < 0 ? .4 : 1)), sum = area.reduce((a, b) => a + b, 0);
+  const some = () => { let v = rand() * sum, i = 0; while ((v -= area[i]) > 0 && i < area.length - 1) i++; return P.top[i]; };
+  for (const kind of all) {
+    const ids = mix(KINDS[kind]); let o = null;
+    if (hung > 0) for (const id of ids) { // pendurado, se houver lugar do tipo certo
+      const i = spots.findIndex(s => s[0] === side(id)); if (i < 0) continue;
+      const [t, [X, Y, Z, , own]] = spots.splice(i, 1)[0], f = SPRITES[id][5]; o = put(kind, id, X, Y, t[0] === 'w' ? Z - f[5] * size : Z, own);
+      if (o && items.some(q => q.hang && hits(o.box, q.box, 1))) o = null;
+      if (o) { o.hang = true; hung--; break; }
     }
-    rest.push([kind, ids]);
-  }
-  for (const [kind, ids] of rest) {
-    const id = ids.find(i => !hangs(i)) || ids[0]; let best = null, score = -1e9;
-    for (let t = 0; t < 10; t++) { // apoiado no de baixo: o ponto de contato fica sobre ele, um pouco para o lado
-      const pile = pick(stacks), under = pile[pile.length - 1], x = under.px + (rand() - .5) * big * .95, y = under.py - big * (.06 + rand() * .2);
-      const near = items.filter(o => Math.hypot(o.px - x, o.py - y) < big * .45).length, v = -near * 1.2 - pile.length * 1.5 + rand();
-      if (clear(x, y - 15) && v > score) { score = v; best = [pile, x, y]; }
+    const rest = ids.filter(i => side(i).length < 2), fits = []; // entre alguns lugares possíveis, prefere o mais bagunçado
+    for (let t = 0; t < 260 && !o && fits.length < 5; t++) {
+      const id = rest[t % rest.length], [x0, y0, , x1, y1, z1] = SPRITES[id][5].map(v => v * size), fw = x1 - x0, fd = y1 - y0, way = t < 90 ? rand() : 1;
+      if (way < .12 && P.cell.length) { // vão de estante: só o que cabe em pé e na profundidade
+        const [X, Y, Z, w, h, s, own] = pick(P.cell), [a, b] = s === 'L' ? [fw, fd] : [fd, fw]; if (a + b * .5 > w + 5 || z1 + b * .8 > h + 5) continue;
+        o = s === 'L' ? put(kind, id, X - (x0 + x1) / 2 - b * .2, Y + 3 - y1, Z, own) : put(kind, id, X + 3 - x1, Y - (y0 + y1) / 2 - b * .2, Z, own);
+        if (o && !room4(o)) o = null;
+      } else if (way < .55 && items.length > 4) { // em cima de outro de topo plano
+        const u = pick(items), low = u.box[5] - u.at[2] < 17, [a, b, , c, d] = SPRITES[u.id][5]; let lid = u.hang || u.level > 2 ? null : SPRITES[u.id][6] || (low ? [a * .8, b * .8, c * .8, d * .8] : null); if (!lid) continue;
+        lid = lid.map(v => v * size); const W = lid[2] - lid[0], D = lid[3] - lid[1]; if (W * D < fw * fd * .3 || Math.max(fw - W, fd - D) > 24) continue;
+        o = put(kind, id, u.at[0] + (lid[0] + lid[2]) / 2 - (x0 + x1) / 2 + (rand() - .5) * W * .45, u.at[1] + (lid[1] + lid[3]) / 2 - (y0 + y1) / 2 + (rand() - .5) * D * .45, u.box[5] - (SPRITES[u.id][6] ? .3 : 3), u.own);
+        if (o && !room4(o, u)) o = null; else if (o) o.level = (u.level || 0) + 1;
+      } else { // num tampo, assento, tapete ou no chão; pode passar um pouco da beirada
+        const [X, Y, Z, w, d, own] = some(), ox = 5 + fw * .16, oy = 5 + fd * .16, gx = w + 2 * ox - fw, gy = d + 2 * oy - fd; if (gx < 0 || gy < 0) continue;
+        o = put(kind, id, X - ox - x0 + rand() * gx, Y - oy - y0 + rand() * gy, Z, own); if (o && !room4(o)) o = null;
+      }
+      if (o) { o.near = items.filter(q => Math.abs(q.x - o.x) < (q.w + o.w) * .3 && Math.abs(q.y - o.y) < (q.h + o.h) * .3).length + rand(); fits.push(o); o = null; }
     }
-    const pile = best ? best[0] : pick(stacks), x = best ? best[1] : pile[0].px, y = best ? best[2] : pile[0].py - 8;
-    const o = add(kind, id, x, y, poseOf(id) === 'stand' ? (rand() - .5) * .1 : 0, pile[0].key + pile.length * .5);
-    pile.push(o);
+    o ||= fits.sort((a, b) => b.near - a.near)[0]; if (!o) return null;
+    items.push(o);
   }
-  return items.sort((a, b) => a.key - b.key); // quem está na frente fica por cima
+  // de trás para a frente, como os móveis
+  const out = [], done = new Set(), key = o => (o.box[0] + o.box[1] + o.box[3] + o.box[4]) / 2 + (o.hang ? 0 : o.at[2] * .02), list = [...items].sort((a, b) => key(a) - key(b));
+  const visit = o => { if (done.has(o)) return; done.add(o); for (const q of list) if (q !== o && !done.has(q) && behind(q.box, o.box)) visit(q); out.push(o); };
+  list.forEach(visit);
+  return out;
 }
 
 function attempt(n, rand, limit) { // limit: máximo de espaços da bandeja que a solução pode usar
   const room = ROOMS[roomOf(n)];
   const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const big = 58 - Math.min(6, n * .3), wild = 1.3 + rand() * 2.8; // tamanho dos objetos e variação na ordem das caixas
+  const size = 1.12, wild = 1.3 + rand() * 2.8; // tamanho dos objetos e variação na ordem das caixas
   const names = mix(room.kinds).slice(0, Math.min(12, 7 + (n / 2 | 0)));
   let specs = Array.from({ length: Math.min(16, n < 1 ? 7 : 9 + Math.round(n * .6)) }, (_, i) => [names[i % names.length], n < 1 ? 3 : 3 + (rand() * 3 | 0)]);
   const all = mix(specs.flatMap(([k, c]) => Array(c).fill(k)));
-  const items = scatter(all, SPOTS[roomOf(n)].filter(([x, y]) => clear(x, y - 15)), big, rand, mix);
+  const items = scatter(all, roomOf(n), size, rand, mix); if (!items) return null;
   const L = { n, room: roomOf(n), items, baskets: [], covers: items.map((a, i) => items.map((_, j) => j).filter(j => j > i && overlaps(a, items[j]))) };
   // As cestas são escolhidas enquanto a fase é resolvida, então a solução sempre existe
   const s = start(L, s => {

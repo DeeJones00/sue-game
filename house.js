@@ -23,7 +23,7 @@ const Land = (() => {
       if (n === 3) html += img('house/hall.webp', ...LAND.hall);
       const [x, y] = LAND.rooms[i];
       html += img(`house/${i}-${{ ok: 'ok', now: 'mess', lock: 'lock' }[state(i)]}.webp`, x + B[0], y + B[1], B[2], B[3]);
-      if (i === home) { const [a, b] = spot(i, side * .4, side * .86); html += img('sprites/gato-sentado.webp', a - 42, b - 106, 84, 108, 'pet'); }
+      if (i === home) { const [a, b] = spot(i, side * .4, side * .86); html += img('sprites/gato-0-l.webp', a - 42, b - 84, 84, 108, 'pet'); }
     }
     for (const [t, x, y, s] of LAND.trees) html += img(`house/tree${t}.webp`, x - 60 * s, y - 170 * s, 120 * s, 190 * s);
     for (const i of LAND.rooms.keys()) { const [a, b] = spot(i, side * .76, side * .76); html += `<b class="tag ${state(i)}" data-i="${i}" style="left:${a - F.x}px;top:${b - F.y}px">${state(i) === 'lock' ? '<svg><use href="#i-lock"/></svg>' : ''}${text(i)}</b>`; }
