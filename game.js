@@ -58,7 +58,7 @@ const fit = (id, s) => { const [w, h, , size] = SPRITES[id], z = s / Math.max(..
 const roomDone = r => save.level >= (r + 1) * PER_ROOM;
 function show(id) { for (const m of ['home', 'house', 'play']) $('#' + m).hidden = m !== id; closePanel(); $('#gear').hidden = id === 'house'; }
 function home() {
-  level = null; opening++; show('home');
+  level = lesson = null; opening++; show('home');
   const r = roomOf(save.level);
   $('#hero').style.backgroundImage = `url(rooms/${r}-ok.webp)`;
   $('#start').textContent = `Fase ${save.level + 1}`;
@@ -79,7 +79,7 @@ $('#tour').onclick = () => house();
 const roomState = i => roomDone(i) ? 'ok' : save.level >= i * PER_ROOM ? 'now' : 'lock';
 let inside = 0;
 function house(i = roomOf(save.level)) {
-  level = null; opening++; show('house');
+  level = lesson = null; opening++; show('house');
   Land.draw(roomState, k => ROOMS[k].name + { ok: ' ✓', now: ` ${save.level - k * PER_ROOM}/${PER_ROOM}`, lock: '' }[roomState(k)], roomOf(save.level));
   visit(i, false);
 }
@@ -103,7 +103,7 @@ let level = null, st, past, uses, msgTimer, opening = 0;
 const svg = $('#stage'), scene = $('#scene'); // caixas, bandeja e efeitos (fixos) / cômodo (anda com a câmera)
 // Com a câmera toda afastada (cam.z = 1) as duas telas usam as mesmas medidas, o quadro FRAME, preso embaixo no cenário.
 // hudY é o topo das caixas e hs o tamanho delas (desenhadas para 360 de largura)
-const cam = { x: 0, y: 0, z: 1 }, NEAR = 1.4, SHARP = 1.5; let FRAME = null, gliding = 0;
+const cam = { x: 0, y: 0, z: 1 }, NEAR = 1.4, SHARP = 1.5; let FRAME = null, gliding = 0, lesson = null;
 let hudY = 0, hs = 1;
 const MID = SCENE.w / 2, BX = k => MID + (k - 1) * 116 * hs, TX = i => MID + (i - 3) * 48 * hs, BY = () => hudY + 58 * hs, TY = () => hudY + 127 * hs;
 function layout() {
@@ -115,7 +115,7 @@ function layout() {
   svg.setAttribute('viewBox', `${MID - W / 2} ${SCENE.h - H} ${W} ${H}`);
   hudY = SCENE.h - H + $('#top').offsetHeight * H / h;
   hs = Math.min(W / 370, (TOP - hudY) / 151); // as caixas nunca cobrem a área dos objetos
-  $('#msg').style.top = (TY() + 32 * hs - SCENE.h + H) * h / H + 'px';
+  $('#coach').style.top = $('#msg').style.top = (TY() + 32 * hs - SCENE.h + H) * h / H + 'px';
   if (level && !won(st)) drawHud();
 }
 addEventListener('resize', layout);
@@ -132,10 +132,11 @@ function glide(x, y, z, ms = 500) { // leva a câmera até um ponto
 const toHud = (x, y) => [MID + (x - cam.x) * cam.z, FRAME.y + FRAME.h / 2 + (y - cam.y) * cam.z]; // do cômodo para a tela fixa
 const roof = () => (TY() + 24 * hs - FRAME.y) / FRAME.h; // parte da tela coberta pelas caixas
 const home0 = () => [MID, (TOP + SCENE.h) / 2 - roof() * FRAME.h / NEAR / 2]; // posição inicial: meio do cômodo, na parte livre da tela
-function say(t, ms = 2600) { clearTimeout(msgTimer); $('#msg').textContent = t; if (t) msgTimer = setTimeout(() => $('#msg').textContent = '', ms); }
+function say(t, ms = 2600) { clearTimeout(msgTimer); if (lesson) t = ''; // na aula, quem fala é o balão
+  $('#msg').textContent = t; if (t) msgTimer = setTimeout(() => $('#msg').textContent = '', ms); }
 
 const DEFS = `<defs><linearGradient id="gb" x2="0" y2="1"><stop stop-color="#6eb4fb"/><stop offset="1" stop-color="#4589ee"/></linearGradient><linearGradient id="gr" x2="0" y2="1"><stop stop-color="#3f9bff"/><stop offset="1" stop-color="#1b6cf0"/></linearGradient><linearGradient id="gy" x2="0" y2="1"><stop stop-color="#ffdc4f"/><stop offset="1" stop-color="#ffa514"/></linearGradient></defs>`;
-async function open(n, fresh) {
+async function open(n, fresh, teach) { // teach: pediu “Como jogar”
   const ticket = ++opening, L = makeLevel(n);
   const ids = [...new Set(L.items.map(o => o.id))];
   await Promise.all([load(`rooms/${L.room}.webp`), load(`rooms/${L.room}-ok.webp`), ...ids.map(id => load(spriteUrl(id)))]);
@@ -143,13 +144,14 @@ async function open(n, fresh) {
   level = L; st = start(L); past = []; uses = { ...HELP };
   if (fresh && n === save.level) { save.mid = null; persist(); }
   if (!fresh && save.mid && save.mid.n === n && save.mid.v === V) ({ st, uses } = JSON.parse(JSON.stringify(save.mid)));
-  show('play');
+  lesson = null; show('play');
   $('#title').textContent = `Fase ${n + 1}`;
   scene.innerHTML = `<image href="rooms/${L.room}.webp" width="${SCENE.w}" height="${SCENE.h}"/><g id="pile"></g><g id="marks"></g>`;
   svg.innerHTML = `${DEFS}<g id="hud"></g><g id="fx"></g>`;
   gliding++; cam.z = 1; drawPile(); layout();
   const intro = gliding; setTimeout(() => { if (intro === gliding && ticket === opening) glide(...home0(), NEAR, 900); }, 900); // mostra o cômodo todo e se aproxima
-  say(n === 0 ? 'Toque nos objetos que as caixas pedem' : !save.walk ? 'Arraste para andar pelo cômodo. Com dois dedos, veja tudo' : '', 5000);
+  if (teach || n === 0 && !save.taught) setTimeout(() => { if (ticket === opening && !won(st)) { lesson = { step: 0, back: !!teach && save.level > 0 }; coach(); } }, 1900);
+  say(n && !save.walk ? 'Arraste para andar pelo cômodo. Com dois dedos, veja tudo' : '', 5000);
   if (n && !save.walk) { save.walk = true; persist(); } // a explicação de arrastar aparece uma vez só
   check();
 }
@@ -201,12 +203,12 @@ const changed = () => { if (level.n !== save.level) return; save.mid = { v: V, n
 function tap(i) {
   if (!$('#panel').hidden) return;
   const up = coversOf(level, st, i), isCat = level.items[i].kind === 'Gatinho'; if (isCat) meow();
-  if (up.length) { wiggle(i); up.forEach(wiggle); if (!isCat) sfx.no(); say('Tire primeiro o que está em cima'); return; }
+  if (up.length) { wiggle(i); up.forEach(wiggle); if (!isCat) sfx.no(); say('Tire primeiro o que está em cima'); learn('under'); return; }
   remember();
   const to = take(level, st, i);
   if (!to) { past.pop(); wiggle(i); sfx.no(); say('A bandeja está cheia! Pegue algo que as caixas pedem'); return; }
   changed(); node(i).remove(); say('');
-  const bin = to.basket >= 0;
+  const bin = to.basket >= 0; learn(bin ? 'bin' : 'tray');
   if (!isCat) bin ? sfx.pop() : sfx.tray();
   fly(i, bin ? BX(to.basket) : TX(to.tray), bin ? BY() - 20 : TY(), () => {
     drawHud(to.full ? to.basket : -1);
@@ -220,11 +222,11 @@ function hit(p) { // objeto mais de cima sob o dedo; se cair num vão, vale o qu
   for (const d of [5, 10, 16]) for (let k = 0; k < 8; k++) { const j = topAt(p.x + Math.cos(k * .785) * d / cam.z, p.y + Math.sin(k * .785) * d / cam.z); if (j !== null) return j; }
   return null;
 }
-function outline(i, color) { // desenha o contorno real do objeto por um instante
+function outline(i, color, stay) { // desenha o contorno real do objeto por um instante
   const o = level.items[i], [w, h, loops] = SPRITES[o.id], g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   const d = loops.map(p => { let t = ''; for (let k = 0; k < p.length; k += 2) t += (k ? 'L' : 'M') + ((p[k] / w - .5) * o.w).toFixed(1) + ' ' + ((p[k + 1] / h - .5) * o.h).toFixed(1); return t + 'Z'; }).join('');
   g.innerHTML = `<g transform="translate(${o.x},${o.y}) rotate(${o.r * 57.3})" fill="none" stroke-linejoin="round"><path d="${d}" stroke="#fff" stroke-width="7"/><path d="${d}" stroke="${color}" stroke-width="4"/></g>`;
-  $('#marks').append(g); g.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], 1100).onfinish = () => g.remove();
+  $('#marks').append(g); if (!stay) g.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], 1100).onfinish = () => g.remove();
 }
 const spot = e => { const b = svg.getBoundingClientRect(), k = FRAME.k * cam.z; return { x: cam.x + (e.clientX - b.left - b.width / 2) / k, y: cam.y + (e.clientY - b.top - b.height / 2) / k }; };
 const onScreen = (x, y) => { const b = svg.getBoundingClientRect(), k = FRAME.k * cam.z; return [b.left + b.width / 2 + (x - cam.x) * k, b.top + b.height / 2 + (y - cam.y) * k]; }; // o inverso de spot
@@ -251,6 +253,7 @@ svg.addEventListener('pointermove', e => {
 function lift(e) {
   if (!fingers.delete(e.pointerId) || fingers.size) return;
   if (e.type === 'pointerup' && moved < 9) { if (!level || !$('#panel').hidden) return; const i = hit(spot(e)); if (i !== null) tap(i); return; }
+  if (moved >= 9) learn('walk');
   if (e.timeStamp - last < 60 && Math.hypot(...speed) > .15) glide(cam.x + speed[0] * 160, cam.y + speed[1] * 160, cam.z, 320); // desliza mais um pouco
 }
 svg.addEventListener('pointerup', lift); svg.addEventListener('pointercancel', lift);
@@ -259,23 +262,62 @@ function reveal(i) { // traz o objeto para a parte livre da tela
   if (x < FRAME.x + m || x > FRAME.x + FRAME.w - m || y < FRAME.y + roof() * FRAME.h + m || y > FRAME.y + FRAME.h - m * 2) glide(o.x, o.y - roof() * FRAME.h / cam.z / 2, cam.z, 350);
 }
 
+/* aula: na fase 1 (ou em Opções > Como jogar), uma mãozinha mostra cada regra e a pessoa pratica */
+const asked = i => st.baskets.findIndex(b => b && b.kind === level.items[i].kind), covered = i => coversOf(level, st, i).length > 0;
+const LESSON = [ // [o que precisa acontecer, quais objetos servem de exemplo, texto]
+  ['bin', i => !covered(i) && asked(i) >= 0, i => `A caixa “${level.items[i].kind}” quer este objeto. Toque nele!`],
+  ['tray', i => !covered(i) && asked(i) < 0, () => 'Nenhuma caixa pede este: ele vai para a bandeja. Toque nele. Cuidado: se a bandeja lotar, você perde!'],
+  ['under', covered, () => 'Este está embaixo de outro. Toque nele: ele só sai depois do que está em cima.'],
+  ['walk', null, () => 'Arraste com um dedo para andar pelo cômodo. Com dois dedos, aproxime ou afaste.'],
+  ['ok', null, () => 'Travou? A lâmpada mostra o que pegar, a seta desfaz e “Encher” completa uma caixa. Leve tudo para as caixas para vencer!'],
+];
+function seen(i) { // ponto visível mais perto do meio do objeto e quanto dele aparece
+  const o = level.items[i]; let best = null, d0 = 1e9, n = 0, all = 0;
+  for (let k = 0; k < 400; k++) { const a = (k % 20 + .5) / 20 - .5, b = ((k / 20 | 0) + .5) / 20 - .5, x = o.x + a * o.w, y = o.y + b * o.h, d = a * a + b * b; if (!touches(o, x, y)) continue; all++; if (topAt(x, y) !== i) continue; n++; if (d < d0) { d0 = d; best = [x, y]; } }
+  return { at: best, part: n / all };
+}
+function coach() { // mostra o passo atual
+  const [, fits, text] = LESSON[lesson.step], [mx, my] = [MID, (TOP + SCENE.h) / 2 + 60]; let i = null, at = null;
+  if (fits) {
+    for (const j of st.left.filter(j => fits(j) && level.items[j].kind !== 'Gatinho').sort((a, b) => Math.hypot(level.items[a].x - mx, level.items[a].y - my) - Math.hypot(level.items[b].x - mx, level.items[b].y - my))) { const v = seen(j); if (v.part > .35) { i = j; at = v.at; break; } }
+    if (i === null) return learn(LESSON[lesson.step][0]); // sem exemplo na pilha: passa adiante
+    const o = level.items[i]; glide(o.x, o.y - (roof() * .5 + .06) * FRAME.h / NEAR, NEAR, 450);
+  }
+  $('#coach p').textContent = text(i); $('#coach small').textContent = `${lesson.step + 1} de ${LESSON.length}`;
+  const end = lesson.step === LESSON.length - 1; $('#skip').textContent = end ? lesson.back ? 'Voltar à minha fase' : 'Entendi, vamos jogar!' : 'Pular'; $('#skip').classList.toggle('yellow', end);
+  $('#coach').hidden = !$('#panel').hidden;
+  $('#marks').innerHTML = '';
+  if (end) for (const b of ['#undo', '#hint']) $(b).animate([{ transform: 'none' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 700, iterations: 4 });
+  if (LESSON[lesson.step][0] === 'walk') at = [cam.x, cam.y + roof() * FRAME.h / cam.z / 2];
+  if (!at) return;
+  if (i !== null) outline(i, '#ffb400', true);
+  $('#marks').insertAdjacentHTML('beforeend', `<g transform="translate(${at})"><g class="hand ${i === null ? 'swipe' : ''}"><path d="M-8 6Q-8 -2 0 -2T8 6V30L27 34Q36 36 35 46L32 66Q30 78 18 78H2Q-6 78 -11 71L-27 48Q-31 41 -25 37T-14 39L-8 45Z" fill="#fff" stroke="#123a91" stroke-width="4" stroke-linejoin="round"/><path d="M8 30V44M17 33V45M26 35V46" stroke="#9db6e6" stroke-width="3" stroke-linecap="round"/></g></g>`);
+}
+function learn(what) { // algo aconteceu na partida: avança a aula ou refaz o exemplo
+  if (!lesson) return;
+  if (what === LESSON[lesson.step][0]) { if (what === 'ok') return; lesson.step++; }
+  coach();
+}
+$('#skip').onclick = () => { const back = lesson?.back; lesson = null; save.taught = save.walk = true; persist(); $('#coach').hidden = true; $('#marks').innerHTML = ''; sfx.pop(); if (back) open(save.level); };
+
 /* janelas */
 function panel(title, text, buttons, low, cat) {
   $('#panel img').hidden = !cat; if (cat) $('#panel img').src = `cats/${cat}.webp`;
   $('#panel h2').textContent = title; $('#panel p').textContent = text; $('#panel').classList.toggle('low', !!low);
   $('#actions').replaceChildren(...buttons.map(([t, fn, yellow]) => { const b = document.createElement('button'); b.className = 'btn' + (yellow ? ' yellow' : ''); b.textContent = t; b.onclick = fn; return b; }));
-  $('#panel').hidden = false; $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = true; say('');
+  $('#panel').hidden = false; $('#coach').hidden = true; $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = true; say('');
 }
-function closePanel() { $('#panel').hidden = true; $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = false; }
+function closePanel() { $('#panel').hidden = true; $('#coach').hidden = !lesson; $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = false; }
 function options() {
-  const sound = [save.sound ? 'Som: ligado' : 'Som: desligado', () => { save.sound = !save.sound; persist(); if (!save.sound) hush(); unlock(); sfx.pop(); options(); }];
-  panel('Opções', '', level ? [['Continuar', () => { closePanel(); drawHud(); check(); }, true], sound, ['Recomeçar fase', () => open(level.n, true)], ['Ver a casa', () => house()], ['Início', home]] : [sound, ['Fechar', closePanel, true]]);
+  const sound = [save.sound ? 'Som: ligado' : 'Som: desligado', () => { save.sound = !save.sound; persist(); if (!save.sound) hush(); unlock(); sfx.pop(); options(); }], how = ['Como jogar', () => open(0, false, true)];
+  panel('Opções', '', level ? [['Continuar', () => { closePanel(); drawHud(); check(); }, true], sound, how, ['Recomeçar fase', () => open(level.n, true)], ['Ver a casa', () => house()], ['Início', home]] : [sound, how, ['Fechar', closePanel, true]]);
 }
 $('#gear').onclick = options;
 function check() {
   if (!$('#panel').hidden) return;
   const n = level.n;
   if (won(st)) {
+    if (lesson) { lesson = null; save.taught = true; $('#marks').innerHTML = ''; }
     const first = n === save.level; if (first) { save.level++; save.mid = null; } persist(); sfx.win(); glide(MID, SCENE.h, 1, 700);
     $('#hud').innerHTML = '';
     $('#pile').innerHTML = `<image href="rooms/${level.room}-ok.webp" width="${SCENE.w}" height="${SCENE.h}"/>`; $('#pile').animate([{ opacity: 0 }, { opacity: 1 }], 600);
@@ -289,7 +331,7 @@ function check() {
 }
 function undo(k = 1) {
   let p; while (k-- && past.length) p = past.pop();
-  if (p) { st = p.st; uses.fill = p.fill; uses.undo--; changed(); drawPile(); drawHud(); sfx.pop(); }
+  if (p) { st = p.st; uses.fill = p.fill; uses.undo--; changed(); drawPile(); drawHud(); sfx.pop(); learn(); }
 }
 $('#undo').onclick = () => undo();
 $('#hint').onclick = () => {
@@ -301,7 +343,7 @@ function fill(k) {
   remember(); uses.fill--;
   const got = st.left.filter(i => level.items[i].kind === b.kind).slice(-(b.need - b.have));
   got.forEach(i => { take(level, st, i); node(i).remove(); });
-  changed(); sfx.pop();
+  changed(); sfx.pop(); learn('bin');
   got.forEach((i, j) => fly(i, BX(k), BY() - 20, () => { if (j) return; drawHud(k); sfx.full(); sparkle(BX(k), BY(), 10); check(); }));
 }
 
