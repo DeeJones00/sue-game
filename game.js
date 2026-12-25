@@ -1,17 +1,8 @@
 const $ = s => document.querySelector(s);
-const NS = 'http://www.w3.org/2000/svg';
-const KEY = 'cantinho-v1';
-const WALLS = ['#f6d9cf', '#f5e3bd', '#dfeadb', '#c9e6ee', '#dcdcf0', '#eedbe8'];
-const STAINS = [[75, 270], [285, 215], [175, 320], [95, 425], [280, 420]];
-const TRAY = [150, 205, 260, 315], TRAY_Y = 590;
-
-let save = { rooms: {}, sound: true };
+const KEY = 'cantinho-2';
+let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
-const room = i => save.rooms[i] || {};
-const done = i => !!room(i).done;
-const unlocked = i => i === 0 || !!room(i - 1).won;
-const group = id => ITEMS[id][0];
 
 /* som */
 let ac;
@@ -27,190 +18,185 @@ function tone(freq, t = 0, len = .15, type = 'sine', vol = .12) {
   } catch { }
 }
 const sfx = {
-  pop: () => tone(420, 0, .09, 'triangle'), rub: () => tone(700 + Math.random() * 300, 0, .05, 'sine', .03),
-  ok: () => { tone(659); tone(988, .08, .25); }, no: () => tone(190, 0, .16, 'triangle'),
-  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .13, .4)),
+  pop: () => tone(520, 0, .09, 'triangle'), tray: () => tone(330, 0, .1, 'triangle'), no: () => tone(180, 0, .16, 'triangle'),
+  full: () => { tone(659); tone(988, .08, .25); }, win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .13, .4)),
 };
 const buzz = ms => navigator.vibrate && save.sound && navigator.vibrate(ms);
 
-/* telas */
-const art = (id, x, y, s = 1) => `<g transform="translate(${x},${y}) scale(${s})">${ITEMS[id][3]}</g>`;
-const byDepth = (a, b) => a[2] - b[2];
-function thumb(i) {
-  const l = LEVELS[i];
-  return `<svg viewBox="0 0 360 480" style="--wall:${room(i).wall || l.wall}" aria-hidden="true">${l.bg()}${done(i) ? [...l.slots].sort(byDepth).map(s => art(...s)).join('') : ''}</svg>`;
+/* desenho */
+const INK = '#5b3f3a';
+const outlined = {};
+function sprite(id) { // contorno: o mesmo desenho por baixo, com traço mais grosso
+  if (!outlined[id]) {
+    const a = ITEMS[id][2];
+    const under = a.replace(/stroke="[^"]+" stroke-width="([\d.]+)"/g, (_, w) => `stroke="${INK}" stroke-width="${+w + 3.5}"`);
+    outlined[id] = `<g stroke="${INK}" stroke-width="3.5" stroke-linejoin="round">${under}</g>${a}`;
+  }
+  return outlined[id];
 }
+// objeto centrado em (0,0)
+const centered = (id, z) => `<g transform="scale(${z}) translate(0,${ITEMS[id][1] / 2})">${sprite(id)}</g>`;
+const tidy = r => [...r.slots].sort((a, b) => a[2] - b[2]).map(([id, x, y]) => `<g transform="translate(${x},${y})">${ITEMS[id][2]}</g>`).join('');
+
+const roomDone = r => save.level >= (r + 1) * PER_ROOM;
 function home() {
-  st = null;
-  $('#play').hidden = true; $('#home').hidden = false; $('#finish').hidden = true;
-  const n = LEVELS.filter((_, i) => done(i)).length;
-  $('#progress').textContent = n === LEVELS.length ? 'A casa inteira está arrumada. Ficou linda! 💛' : `${n} de ${LEVELS.length} cômodos arrumados`;
-  $('#rooms').innerHTML = LEVELS.map((l, i) => `<button class="card${unlocked(i) ? '' : ' locked'}" data-i="${i}" ${unlocked(i) ? '' : 'disabled'}>${thumb(i)}<span>${unlocked(i) ? l.name : '🔒 ' + l.name}${done(i) ? ' ✓' : ''}</span></button>`).join('');
+  level = null;
+  $('#play').hidden = true; $('#home').hidden = false;
+  $('#start').textContent = `Jogar fase ${save.level + 1}`;
+  $('#progress').textContent = roomDone(ROOMS.length - 1) ? 'A casa inteira está arrumada! 💛 E ainda tem mais fases.' : 'Um cômodo de cada vez, no seu ritmo.';
+  $('#rooms').innerHTML = ROOMS.map((r, i) => {
+    const n = Math.max(0, Math.min(PER_ROOM, save.level - i * PER_ROOM)), open = save.level >= i * PER_ROOM;
+    return `<button class="card${open ? '' : ' locked'}" data-i="${i}" ${open ? '' : 'disabled'}><svg viewBox="0 0 360 480" style="--wall:${r.wall}" aria-hidden="true">${r.bg()}${roomDone(i) ? tidy(r) : ''}</svg><span>${open ? '' : '🔒 '}${r.name}<small>${roomDone(i) ? 'Arrumado ✓' : `${n} de ${PER_ROOM}`}</small></span></button>`;
+  }).join('');
 }
-$('#rooms').onclick = e => { const b = e.target.closest('.card'); if (b) open(+b.dataset.i); };
+$('#start').onclick = () => open(save.level);
+$('#rooms').onclick = e => {
+  const b = e.target.closest('.card'); if (!b) return;
+  const i = +b.dataset.i; open(roomDone(i) ? i * PER_ROOM + (Math.random() * PER_ROOM | 0) : save.level);
+};
 
-/* jogo: itens têm where = 'box' | 'tray' | 'slot', e pos = índice do lugar */
-let st = null, drag = null, hintTimer;
+/* partida */
+let level = null, st, past, fills, msgTimer;
 const svg = $('#stage');
-function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; }
+const BX = k => 64 + k * 116, TX = i => 39 + i * 47, TY = 112;
+function say(t, ms = 2600) { clearTimeout(msgTimer); $('#msg').textContent = t; if (t) msgTimer = setTimeout(() => $('#msg').textContent = '', ms); }
 
-function open(i) {
-  const l = LEVELS[i], r = room(i);
-  st = { i, l, stains: STAINS.map(() => 100), misses: 0, items: null };
-  if (r.done) { st.items = l.slots.map((s, k) => ({ id: s[0], where: 'slot', pos: k })); }
-  else if (r.items) { st.items = r.items.map(o => ({ ...o })); }
-  else st.items = shuffle(l.slots.map(s => ({ id: s[0], where: 'box', pos: 0 })));
-  if (r.done || r.clean) st.stains = [];
-  $('#home').hidden = true; $('#play').hidden = false; $('#finish').hidden = true;
-  $('#title').textContent = l.name;
-  svg.style.setProperty('--wall', r.wall || l.wall);
-  svg.innerHTML = `<g id="bg">${l.bg()}</g><g id="hints"></g><g id="placed"></g><g id="stains"></g>
-    <rect y="480" width="360" height="160" fill="#fff6ea"/><rect y="480" width="360" height="4" fill="#e6c39c"/>
-    <g id="box" role="button" aria-label="Abrir caixa"></g><g id="tray"></g><g id="fx" pointer-events="none"></g>`;
+function open(n, fresh) {
+  level = makeLevel(n); st = start(level); past = []; fills = 2;
+  if (!fresh && save.mid && save.mid.n === n) ({ st, fills } = JSON.parse(JSON.stringify(save.mid)));
+  const r = ROOMS[level.room];
+  $('#home').hidden = true; $('#play').hidden = false; $('#panel').hidden = true; $('#tools').hidden = false;
+  $('#title').textContent = `Fase ${n + 1}`;
+  svg.style.setProperty('--wall', r.wall);
+  svg.innerHTML = `<rect width="360" height="640" fill="${r.floor}"/><rect width="360" height="100" fill="${r.top || r.wall}"/><g transform="translate(0,90)">${r.bg()}<g id="tidy"></g></g>
+    <rect id="wash" width="360" height="640" fill="#fff" opacity=".42"/><g id="pile"></g><g id="hud"></g><g id="fx" pointer-events="none"></g>`;
   draw();
-  if (r.done) finish(false);
+  say(n === 0 && !past.length ? 'Toque nas coisas que as cestas pedem' : n === 1 ? 'O que está embaixo só sai depois do que está em cima' : '', 5000);
+  check();
 }
-function saveRoom() {
-  save.rooms[st.i] = { ...room(st.i), clean: !st.stains.length, items: st.items };
-  persist();
+function drawPile() {
+  $('#pile').innerHTML = st.left.map(i => { const o = level.items[i]; return `<g class="it" data-i="${i}" transform="translate(${o.x},${o.y}) rotate(${o.r * 57.3})">${centered(o.id, o.z)}</g>`; }).join('');
 }
-const left = () => st.items.filter(o => o.where === 'box').length;
-function itemNode(o, k, x, y, s = 1) {
-  const [, w, h] = ITEMS[o.id], W = Math.max(w, 34), H = Math.max(h, 34);
-  return `<g class="item" data-k="${k}" transform="translate(${x},${y}) scale(${s})"><rect x="${-W / 2}" y="${-(h + H) / 2}" width="${W}" height="${H}" fill="transparent"/>${ITEMS[o.id][3]}</g>`;
+function drawHud() {
+  $('#hud').innerHTML = st.baskets.map((b, k) => {
+    const x = BX(k), body = `<path d="M-52 -26H52L45 38Q44 43 38 43H-38Q-44 43 -45 38Z"`;
+    if (!b) return `<g transform="translate(${x},42)" opacity=".35">${body} fill="#d8a56c"/><text y="16" font-size="20">✓</text></g>`;
+    const id = KINDS[b.kind][0], [w, h] = ITEMS[id];
+    return `<g class="bk" transform="translate(${x},42)">${body} fill="#e3b57e" stroke="#8d6039" stroke-width="2.5"/>
+      <path d="M-48 -8H48M-46 8H46M-44 24H44M-30 -24V41M-10 -24V41M10 -24V41M30 -24V41" stroke="#c99255" stroke-width="2" opacity=".55"/>
+      <rect x="-55" y="-34" width="110" height="11" rx="5" fill="#c98f55" stroke="#8d6039" stroke-width="2.5"/>
+      <rect x="-45" y="-18" width="90" height="56" rx="9" fill="#fffaf0"/><g transform="translate(-23,-2)">${centered(id, Math.min(30 / w, 27 / h))}</g>
+      <text x="20" y="4" font-size="15">${b.have}/${b.need}</text><text y="31" font-size="${b.kind.length > 11 ? 11 : 13}">${b.kind}</text></g>`;
+  }).join('') + `<rect x="9" y="90" width="342" height="45" rx="13" fill="#fffaf0" stroke="${st.tray.length >= 6 ? '#d9434e' : '#8d6039'}" stroke-width="2.5"/>`
+    + Array.from({ length: TRAY_SIZE }, (_, i) => {
+      const t = st.tray[i], slot = `<rect x="${TX(i) - 20}" y="${TY - 18}" width="40" height="36" rx="8" fill="#eedbc4"/>`;
+      if (t === undefined) return slot;
+      const id = level.items[t].id, [w, h] = ITEMS[id];
+      return slot + `<g transform="translate(${TX(i)},${TY})">${centered(id, Math.min(34 / w, 31 / h))}</g>`;
+    }).join('');
+  $('#fill b').textContent = fills; $('#fill').disabled = !fills; $('#undo').disabled = !past.length;
 }
-const trayScale = id => Math.min(1.15, 50 / ITEMS[id][1], 76 / ITEMS[id][2]);
-function draw() {
-  $('#stains').innerHTML = st.stains.map((v, k) => v > 0 ? `<g opacity="${.25 + v / 135}" transform="translate(${STAINS[k]})"><path d="M-36 4C-42 -18 -20 -34 -4 -26C14 -40 40 -20 34 0C44 20 18 34 2 25C-14 36 -38 24 -36 4Z" fill="#8f7a68" opacity=".6"/><circle cx="-10" cy="-5" r="9" fill="#6f5b4c" opacity=".45"/><circle cx="14" cy="8" r="6" fill="#6f5b4c" opacity=".45"/></g>` : '').join('');
-  const all = st.items.map((o, k) => [o, k]);
-  $('#placed').innerHTML = all.filter(([o]) => o.where === 'slot').sort((a, b) => st.l.slots[a[0].pos][2] - st.l.slots[b[0].pos][2]).map(([o, k]) => itemNode(o, k, st.l.slots[o.pos][1], st.l.slots[o.pos][2])).join('');
-  $('#tray').innerHTML = all.filter(([o]) => o.where === 'tray').map(([o, k]) => itemNode(o, k, TRAY[o.pos], TRAY_Y, trayScale(o.id))).join('');
-  const n = left(), clean = !st.stains.length;
-  $('#box').innerHTML = !clean ? '' : n
-    ? `<g transform="translate(62,600)"><rect x="-46" y="-86" width="92" height="96" fill="transparent"/><path d="M-36 -48L-50 -66L-6 -62L0 -48ZM36 -48L50 -66L6 -62L0 -48Z" fill="#dcb07f"/><rect x="-38" y="-50" width="76" height="52" rx="3" fill="#c99762"/><rect x="-7" y="-50" width="14" height="52" fill="#e8c79b"/><circle cx="32" cy="-44" r="13" fill="#d9604f"/><text x="32" y="-39" text-anchor="middle" font-size="15" font-weight="700" fill="#fff">${n}</text></g>` : '';
-  const tray = all.some(([o]) => o.where === 'tray');
-  $('#msg').textContent = !clean ? 'Esfregue as manchas para limpar 🧽' : n && !tray ? 'Toque na caixa para abrir 📦' : tray ? 'Arraste cada coisa para o seu lugar' : '';
-  $('#hint').hidden = !clean || (!n && !tray);
+const draw = () => { drawPile(); drawHud(); };
+const node = i => $(`.it[data-i="${i}"]`);
+function wiggle(i) {
+  const g = node(i)?.firstElementChild; if (!g) return;
+  const base = g.getAttribute('transform').replace(/translate\(0,([\d.]+)\)/, 'translate(0px,$1px)');
+  g.animate([0, -9, 9, -6, 0].map(d => ({ transform: `rotate(${d}deg) ${base}` })), 330);
 }
-const pt = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
 function sparkle(x, y, n = 8) {
   for (let i = 0; i < n; i++) {
-    const c = document.createElementNS(NS, 'circle'), a = i / n * 6.283;
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle'), a = i / n * 6.283;
     c.setAttribute('cx', x); c.setAttribute('cy', y); c.setAttribute('r', 4); c.setAttribute('fill', ['#ffd45e', '#f19aa5', '#7fb3b8'][i % 3]);
     $('#fx').append(c);
-    c.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * 42}px,${Math.sin(a) * 42}px)`, opacity: 0 }], { duration: 550, easing: 'ease-out' }).onfinish = () => c.remove();
+    c.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${Math.cos(a) * 45}px,${Math.sin(a) * 45}px)`, opacity: 0 }], { duration: 550, easing: 'ease-out' }).onfinish = () => c.remove();
   }
 }
-function free(id) {
-  const used = new Set(st.items.filter(o => o.where === 'slot').map(o => o.pos));
-  return st.l.slots.map((s, k) => k).filter(k => !used.has(k) && group(st.l.slots[k][0]) === group(id));
+function fly(i, x, y, then) {
+  const o = level.items[i], g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), current = level;
+  g.innerHTML = centered(o.id, o.z); $('#fx').append(g);
+  g.animate([{ transform: `translate(${o.x}px,${o.y}px) rotate(${o.r}rad) scale(1.15)` }, { transform: `translate(${x}px,${y}px) rotate(0rad) scale(.6)` }], { duration: 300, easing: 'ease-in-out' })
+    .onfinish = () => { g.remove(); if (level === current && $("#panel").hidden) then(); };
 }
-function hint(ids) {
-  clearTimeout(hintTimer);
-  const slots = [...new Set(ids.flatMap(free))];
-  $('#hints').innerHTML = slots.map(k => { const [id, x, y] = st.l.slots[k], [, w, h] = ITEMS[id]; return `<rect class="glow" x="${x - w / 2 - 5}" y="${y - h - 5}" width="${w + 10}" height="${h + 10}" rx="9"/>`; }).join('');
-  hintTimer = setTimeout(() => { const h = $('#hints'); if (h) h.innerHTML = ''; }, 3500);
-}
-$('#hint').onclick = () => {
-  const ids = st.items.filter(o => o.where === 'tray').map(o => o.id);
-  if (ids.length) hint(ids.slice(0, 1)); else unpack();
-};
-function unpack() {
-  const o = st.items.find(o => o.where === 'box'); if (!o) return;
-  const taken = st.items.filter(o => o.where === 'tray').map(o => o.pos), pos = TRAY.findIndex((_, i) => !taken.includes(i));
-  if (pos < 0) { $('#msg').textContent = 'Guarde algo antes de tirar mais coisas 😊'; sfx.no(); return; }
-  o.where = 'tray'; o.pos = pos; sfx.pop(); buzz(8); draw(); saveRoom();
-  sparkle(TRAY[pos], TRAY_Y - 25, 5);
-}
+function remember() { past.push({ st: clone(st), fills }); }
+function changed() { save.mid = { n: level.n, st, fills }; persist(); }
 
-svg.onpointerdown = e => {
-  if (drag || !st) return;
-  const p = pt(e);
-  if (st.stains.length) { drag = { rub: true, id: e.pointerId, p }; sponge(p); capture(e); return; }
-  const n = e.target.closest('.item');
-  if (n) {
-    const k = +n.dataset.k, o = st.items[k], [, , h] = ITEMS[o.id];
-    drag = { id: e.pointerId, k, h, lift: e.pointerType === 'touch' ? 28 : 0 };
-    n.remove(); $('#fx').insertAdjacentHTML('beforeend', `<g id="held">${ITEMS[o.id][3]}</g>`);
-    move(p); sfx.pop(); capture(e);
-  } else if (e.target.closest('#box')) unpack();
-};
-const capture = e => { try { svg.setPointerCapture(e.pointerId); } catch { } };
-function sponge(p) {
-  let s = $('#sponge');
-  if (!s) { $('#fx').insertAdjacentHTML('beforeend', '<g id="sponge"><rect x="-24" y="-16" width="48" height="32" rx="8" fill="#ffd45e"/><rect x="-24" y="6" width="48" height="12" rx="5" fill="#77ab8b"/><circle cx="-10" cy="-5" r="3" fill="#e6b53c"/><circle cx="9" cy="-7" r="4" fill="#e6b53c"/></g>'); s = $('#sponge'); }
-  s.setAttribute('transform', `translate(${p.x},${p.y})`);
-}
-function move(p) { drag.x = p.x; drag.y = p.y + drag.h / 2 - drag.lift; $('#held').setAttribute('transform', `translate(${drag.x},${drag.y}) scale(1.08)`); }
-svg.onpointermove = e => {
-  if (!drag || e.pointerId !== drag.id) return;
-  const p = pt(e);
-  if (!drag.rub) return move(p);
-  const d = Math.hypot(p.x - drag.p.x, p.y - drag.p.y); drag.p = p; sponge(p);
-  STAINS.forEach(([x, y], k) => {
-    if (st.stains[k] > 0 && Math.hypot(p.x - x, p.y - y) < 52) {
-      const b = st.stains[k]; st.stains[k] -= d * .5;
-      if ((b / 12 | 0) !== (st.stains[k] / 12 | 0)) sfx.rub();
-      if (st.stains[k] <= 0) { sfx.ok(); buzz(12); sparkle(x, y); }
-      draw();
-    }
+function tap(i) {
+  if (!$('#panel').hidden) return;
+  const up = coversOf(level, st, i);
+  if (up.length) { wiggle(i); up.forEach(wiggle); sfx.no(); say('Tem algo em cima. Tire primeiro o que balançou'); return; }
+  remember();
+  const to = take(level, st, i);
+  if (!to) { past.pop(); wiggle(i); sfx.no(); say('A bandeja está cheia. Pegue algo que as cestas pedem'); return; }
+  changed(); node(i).remove(); say('');
+  to.basket >= 0 ? sfx.pop() : sfx.tray(); buzz(10);
+  fly(i, to.basket >= 0 ? BX(to.basket) : TX(to.tray), to.basket >= 0 ? 40 : TY, () => {
+    drawHud();
+    if (to.full) { sfx.full(); buzz(20); sparkle(BX(to.basket), 42); }
+    check();
   });
-  if (st.stains.every(v => v <= 0)) { st.stains = []; $('#sponge').remove(); drag = null; saveRoom(); draw(); }
-};
-function drop(e) {
-  if (!drag || e.pointerId !== drag.id) return;
-  const d = drag; drag = null;
-  if (d.rub) { $('#sponge')?.remove(); return; }
-  $('#held').remove();
-  const o = st.items[d.k], from = o.where, cancelled = e.type === 'pointercancel';
-  // itens já guardados podem trocar de lugar com outro do mesmo grupo
-  const options = from === 'slot' ? st.l.slots.map((s, k) => k).filter(k => group(st.l.slots[k][0]) === group(o.id)) : free(o.id);
-  const best = options.map(k => [Math.hypot(st.l.slots[k][1] - d.x, st.l.slots[k][2] - d.y), k]).sort((a, b) => a[0] - b[0])[0];
-  if (!cancelled && best && best[0] < 48) {
-    const other = st.items.find(q => q !== o && q.where === 'slot' && q.pos === best[1]);
-    if (other) other.pos = o.pos;
-    o.where = 'slot'; o.pos = best[1]; st.misses = 0; $('#hints').innerHTML = '';
-    sfx.ok(); buzz(15); draw();
-    const [, x, y] = st.l.slots[o.pos]; sparkle(x, y - d.h / 2);
-    if (done(st.i)) return;
-    saveRoom();
-    if (st.items.every(q => q.where === 'slot')) finish(true);
-  } else {
-    draw();
-    if (cancelled || from === 'slot' || d.y > 510) return;
-    sfx.no(); $('#msg').textContent = 'Hmm… acho que não é aqui';
-    if (++st.misses >= 2) { hint([o.id]); st.misses = 0; }
-  }
 }
-svg.onpointerup = svg.onpointercancel = drop;
+svg.onpointerdown = e => {
+  if (!level) return;
+  const it = e.target.closest('.it');
+  if (it) return tap(+it.dataset.i);
+  // toque perto de um objeto fino também vale
+  const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(svg.getScreenCTM().inverse()); if (q.y < 140) return;
+  const near = st.left.map(i => [Math.hypot(level.items[i].x - q.x, level.items[i].y - q.y), i]).sort((a, b) => a[0] - b[0])[0];
+  if (near && near[0] < 28) tap(near[1]);
+};
 
-function finish(fresh) {
-  if (fresh) {
-    save.rooms[st.i] = { ...room(st.i), done: true, won: true, items: null }; persist(); sfx.win(); buzz([20, 60, 20]);
-    for (let i = 0; i < 7; i++) sparkle(40 + Math.random() * 280, 60 + Math.random() * 340, 9);
-  }
-  const last = st.i === LEVELS.length - 1;
-  $('#finish h2').textContent = fresh ? (last ? 'Casa completa! 💛' : 'Que capricho! ✨') : 'Tudo no lugar';
-  $('#swatches').innerHTML = WALLS.map((c, i) => `<button style="background:${c}" data-c="${c}" aria-label="Cor ${i + 1}"></button>`).join('');
-  $('#next').textContent = last ? 'Ver a casa' : 'Próximo cômodo';
-  $('#msg').textContent = ''; $('#finish').hidden = false;
+function panel(title, text, main, onMain, alt, onAlt) {
+  $('#panel h2').textContent = title; $('#panel p').textContent = text;
+  $('#main').textContent = main; $('#main').onclick = onMain; $('#alt').textContent = alt; $('#alt').onclick = onAlt;
+  $('#panel').hidden = false; $('#tools').hidden = true; say('');
 }
-$('#swatches').onclick = e => {
-  const c = e.target.dataset.c; if (!c) return;
-  save.rooms[st.i].wall = c; persist(); svg.style.setProperty('--wall', c); sfx.pop();
+function check() {
+  if (!$('#panel').hidden) return;
+  const n = level.n;
+  if (won(st)) {
+    const first = n === save.level; if (first) save.level++;
+    save.mid = null; persist(); sfx.win(); buzz([20, 60, 20]);
+    $('#tidy').innerHTML = tidy(ROOMS[level.room]); $('#wash').remove(); $('#hud').innerHTML = '';
+    $('#tidy').animate([{ opacity: 0 }, { opacity: 1 }], 700);
+    for (let i = 0; i < 7; i++) sparkle(40 + Math.random() * 280, 120 + Math.random() * 400, 9);
+    const end = first && save.level % PER_ROOM === 0;
+    panel(end ? `${ROOMS[level.room].name}: tudo arrumado! 💛` : 'Que capricho! ✨', end ? `Próximo cômodo: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', 'Próxima fase', () => open(n + 1), 'Ver a casa', home);
+  } else if (stuck(level, st)) {
+    sfx.no();
+    panel('A bandeja encheu', 'Sem problema: volte algumas jogadas ou comece de novo.', 'Voltar 3 jogadas', () => { $('#panel').hidden = true; $('#tools').hidden = false; undo(3); }, 'Recomeçar', () => open(n, true));
+    if (!past.length) $('#main').onclick = () => open(n, true);
+  }
+}
+function undo(k = 1) {
+  let p; while (k-- && past.length) p = past.pop();
+  if (p) { ({ st, fills } = p); changed(); draw(); sfx.pop(); }
+}
+$('#undo').onclick = () => undo();
+$('#hint').onclick = () => {
+  const i = suggest(level, st); if (i === undefined || i === null) return;
+  const o = level.items[i]; wiggle(i); sparkle(o.x, o.y, 10); sfx.pop();
 };
-$('#next').onclick = () => st.i < LEVELS.length - 1 ? open(st.i + 1) : home();
-$('#again').onclick = () => { const i = st.i; save.rooms[i] = { ...room(i), items: null, clean: false, done: false }; persist(); open(i); };
+$('#fill').onclick = () => {
+  const k = st.baskets.map((b, k) => [b ? b.need - b.have : 99, k]).sort((a, b) => a[0] - b[0])[0][1], b = st.baskets[k];
+  if (!b || !fills) return;
+  remember(); fills--;
+  const got = st.left.filter(i => level.items[i].kind === b.kind).slice(-(b.need - b.have));
+  got.forEach(i => { take(level, st, i); node(i).remove(); });
+  changed(); sfx.pop();
+  got.forEach((i, j) => fly(i, BX(k), 40, () => { if (j) return; drawHud(); sfx.full(); sparkle(BX(k), 42); check(); }));
+};
+$('#restart').onclick = () => open(level.n, true);
 $('#back').onclick = home;
 const mute = () => { $('#sound').textContent = save.sound ? '🔊' : '🔇'; $('#sound').setAttribute('aria-pressed', save.sound); };
 $('#sound').onclick = () => { save.sound = !save.sound; persist(); mute(); sfx.pop(); };
 
 /* instalação */
 const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-let prompt;
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; $('#install').hidden = false; });
+let installPrompt;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; $('#install').hidden = false; });
 addEventListener('appinstalled', () => { $('#install').hidden = true; });
-$('#install').onclick = async () => { if (prompt) { prompt.prompt(); await prompt.userChoice; prompt = null; $('#install').hidden = true; } };
+$('#install').onclick = async () => { if (installPrompt) { installPrompt.prompt(); await installPrompt.userChoice; installPrompt = null; $('#install').hidden = true; } };
 $('#ios').hidden = installed || !/iPhone|iPad|iPod/.test(navigator.userAgent);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
