@@ -1,0 +1,53 @@
+// Gera sprites/, rooms/ e sprites.js.
+// Uso: baixe o pacote "@lobehub/fluent-emoji-3d" e rode: node tools/build-art.js <pasta assets do pacote>
+const fs = require('fs'), path = require('path'), { chromium } = require('playwright');
+const root = path.join(__dirname, '..'), assets = process.argv[2], rooms = require('./rooms.js');
+const { KINDS } = new Function(fs.readFileSync(root + '/art.js') + ';return {KINDS}')();
+const ids = [...new Set([...Object.values(KINDS).flat(), ...rooms.flatMap(r => r.ok.map(o => o[0]))])];
+const uri = id => { const h = id.split('_')[0], f = [h, h + '-fe0f'].map(n => `${assets}/${n}.webp`).find(fs.existsSync); return 'data:image/webp;base64,' + fs.readFileSync(f, 'base64'); };
+const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data.split(',')[1], 'base64'));
+(async () => {
+  for (const d of ['sprites', 'rooms']) fs.mkdirSync(path.join(root, d), { recursive: true });
+  const browser = await chromium.launch(), page = await browser.newPage();
+  const sprites = await page.evaluate(async list => {
+    const out = {};
+    for (const [id, src] of list) {
+      const im = new Image(); im.src = src; await im.decode();
+      const N = 290, mk = () => { const c = document.createElement('canvas'); c.width = c.height = N; return [c, c.getContext('2d', { willReadFrequently: true })]; };
+      const [a, A] = mk(); // cor mais viva, como desenho
+      A.filter = `hue-rotate(${id.split('_')[1] || 0}deg) saturate(1.18) contrast(1.1)`; A.drawImage(im, 17, 17, 256, 256);
+      const [m, M] = mk(); M.drawImage(im, 17, 17, 256, 256); // silhueta sólida
+      const d = M.getImageData(0, 0, N, N); for (let i = 3; i < d.data.length; i += 4) d.data[i] = d.data[i] > 70 ? 255 : 0; M.putImageData(d, 0, 0);
+      const paint = (c, col) => { const [x, X] = mk(); X.drawImage(c, 0, 0); X.globalCompositeOperation = 'source-in'; X.fillStyle = col; X.fillRect(0, 0, N, N); return x; };
+      const ink = paint(m, '#4b2433'), back = paint(m, '#d9ecf5');
+      const [o, O] = mk(); for (let k = 0; k < 32; k++) O.drawImage(ink, Math.cos(k / 16 * Math.PI) * 6.5, Math.sin(k / 16 * Math.PI) * 6.5);
+      O.drawImage(back, 0, 0); O.drawImage(a, 0, 0);
+      // sombra embaixo/direita e luz em cima/esquerda, dentro da silhueta
+      for (const [col, s, op] of [['#4a2060', -7, .26], ['#ffffff', 5, .4]]) {
+        const [e, E] = mk(); E.drawImage(paint(m, col), 0, 0); E.globalCompositeOperation = 'destination-out'; E.drawImage(m, s, s); O.globalAlpha = op; O.drawImage(e, 0, 0); O.globalAlpha = 1;
+      }
+      const q = O.getImageData(0, 0, N, N).data; let x0 = N, y0 = N, x1 = 0, y1 = 0;
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (q[(y * N + x) * 4 + 3] > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const w = x1 - x0 + 1, h = y1 - y0 + 1, z = 190 / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.round(w * z); c.height = Math.round(h * z);
+      const X = c.getContext('2d'); X.imageSmoothingQuality = 'high'; X.drawImage(o, x0, y0, w, h, 0, 0, c.width, c.height);
+      out[id] = [c.width, c.height, c.toDataURL('image/webp', .86)];
+    }
+    return out;
+  }, ids.map(id => [id, uri(id)]));
+  for (const id of ids) write(`sprites/${id}.webp`, sprites[id][2]);
+  for (const [i, r] of rooms.entries()) for (const ok of [false, true]) {
+    const items = !ok ? '' : [...r.ok].sort((a, b) => a[1] + a[2] - b[1] - b[2]).map(([id, x, y, z, s]) => { const [w, h, u] = sprites[id], k = s / Math.max(w, h), [a, b] = rooms.pt(x, y, z); return `<ellipse cx="${a}" cy="${b + 1}" rx="${w * k * .48}" ry="${s * .13}" fill="#4a2550" opacity=".28"/><image href="${u}" x="${a - w * k / 2}" y="${b - h * k + s * .1}" width="${w * k}" height="${h * k}"/>`; }).join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 800" width="800" height="1600">${r.bg}${items}<radialGradient id="g" cx=".5" cy=".35" r=".8"><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#4a2060" stop-opacity=".22"/></radialGradient><rect width="400" height="800" fill="url(#g)"/></svg>`;
+    write(`rooms/${i}${ok ? '-ok' : ''}.webp`, await page.evaluate(async s => { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await im.decode(); const c = document.createElement('canvas'); c.width = 800; c.height = 1600; c.getContext('2d').drawImage(im, 0, 0); return c.toDataURL('image/webp', .84); }, svg));
+  }
+  // miniaturas da tela inicial e ícone do app
+  for (const i of rooms.keys()) write(`rooms/${i}-mini.webp`, await page.evaluate(async u => { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 260; c.getContext('2d').drawImage(im, 0, 440, 800, 800, 0, 0, 260, 260); return c.toDataURL('image/webp', .85); }, 'data:image/webp;base64,' + fs.readFileSync(`${root}/rooms/${i}-ok.webp`, 'base64')));
+  const put = (id, x, y, s, a) => `<image href="${sprites[id][2]}" x="${x}" y="${y}" width="${s}" height="${s}" transform="rotate(${a} ${x + s / 2} ${y + s / 2})"/>`;
+  for (const [n, s] of [['icon-192', 192], ['icon-512', 512], ['apple-touch-icon', 180]]) {
+    await page.setViewportSize({ width: s, height: s });
+    await page.setContent(`<body style="margin:0"><svg width="${s}" height="${s}" viewBox="0 0 100 100" style="display:block"><defs><radialGradient id="a" cy=".35"><stop stop-color="#ffe9a8"/><stop offset="1" stop-color="#ff9f6b"/></radialGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="#5aa9ff"/><stop offset="1" stop-color="#1f6fe5"/></linearGradient></defs><rect width="100" height="100" fill="url(#a)"/>${put('1f337', 58, 14, 32, 14)}${put('1f4d5', 11, 20, 32, -16)}${put('1f9f8', 26, 12, 48, 0)}<path d="M17 56H83L77 86Q76 90 72 90H28Q24 90 23 86Z" fill="url(#b)" stroke="#123a91" stroke-width="2.5"/><rect x="12" y="49" width="76" height="12" rx="5" fill="#6db6ff" stroke="#123a91" stroke-width="2.5"/><path d="M50 82C34 72 41 63 50 70C59 63 66 72 50 82" fill="#fff"/></svg>`);
+    await page.screenshot({ path: `${root}/icons/${n}.png` });
+  }
+  fs.writeFileSync(root + '/sprites.js', '// Gerado por tools/build-art.js: [largura, altura] de cada objeto\nself.SPRITES = ' + JSON.stringify(Object.fromEntries(ids.map(id => [id, sprites[id].slice(0, 2)]))) + ';\n');
+  await browser.close(); console.log(ids.length, 'objetos');
+})();

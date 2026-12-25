@@ -72,17 +72,19 @@ function attempt(n, rand, limit) {
   const names = mix(room.kinds).slice(0, Math.min(10, 4 + (n / 2 | 0)));
   let specs = Array.from({ length: Math.min(17, 4 + Math.round(n * .7)) }, (_, i) => [names[i % names.length], n < 2 ? 3 : 3 + (rand() * 3 | 0)]);
   const all = mix(specs.flatMap(([k, c]) => Array(c).fill(k)));
-  const H = Math.min(370, 90 + all.length * 4.2), items = [];
+  const H = Math.min(370, 110 + all.length * 4), items = [];
   for (const kind of all) {
-    const id = pick(KINDS[kind]), [w, h] = ITEMS[id], z = Math.min(1.6, 56 / Math.sqrt(w * h));
+    const id = pick(KINDS[kind]), [w, h] = SPRITES[id], z = Math.min(56 / Math.sqrt(w * h), 68 / Math.max(w, h));
     let best, far = -1;
-    for (let t = 0; t < 2; t++) {
-      const x = 32 + rand() * 296, y = 405 - H / 2 + rand() * H;
-      const d = Math.min(99, ...items.map(o => Math.hypot(o.x - x, o.y - y)));
+    for (let t = 0; t < 5; t++) {
+      const x = 50 + rand() * 300, y = 735 - rand() * H;
+      if (y > 675 && Math.abs(x - 200) > 105) continue; // cantos dos botões
+      const d = Math.min(999, ...items.map(o => Math.hypot(o.x - x, o.y - y)));
       if (d > far) { far = d; best = { x, y }; }
     }
-    items.push({ kind, id, ...best, r: (rand() - .5) * 1.1, z, w: w * z, h: h * z });
+    items.push({ kind, id, ...(best || { x: 200, y: 640 }), r: (rand() - .5) * .5, w: w * z, h: h * z });
   }
+  items.sort((a, b) => a.y - b.y + (a.x - b.x) * .15); // quem está na frente fica por cima
   const L = { n, room: roomOf(n), items, baskets: [], covers: items.map((a, i) => items.map((_, j) => j).filter(j => j > i && overlaps(a, items[j]))) };
   // As cestas são escolhidas enquanto a fase é resolvida, então a solução sempre existe
   const s = start(L, s => {

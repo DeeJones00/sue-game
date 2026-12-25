@@ -2,32 +2,45 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Cantinho</title>
 <meta name="description" content="Um jogo tranquilo de arrumar a casa, sem anúncios.">
-<meta name="theme-color" content="#fff6ea">
+<meta name="theme-color" content="#4d9dff">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Cantinho">
+<meta name="format-detection" content="telephone=no">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M10 2h4l.6 2.7 1.8.8 2.4-1.5 2.8 2.8-1.5 2.4.8 1.8L23.500 11.600v.8L21 14.200l-.8 1.800 1.500 2.400-2.800 2.800-2.400-1.500-1.900.8L14 23h-4l-.6-2.500-1.900-.8-2.400 1.500-2.800-2.800 1.500-2.400-.8-1.800L.5 13v-2l2.500-.8.8-1.800L2.300 6l2.800-2.800 2.400 1.500 1.900-.8zM12 8a4 4 0 100 8 4 4 0 000-8z"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" d="M8 4L3.500 8.500 8 13M4 8.500h10a5.500 5.500 0 010 11H8"/></symbol>
+  <symbol id="i-bulb" viewBox="0 0 24 24"><path fill="currentColor" d="M12 1.500a7.500 7.500 0 00-4.300 13.600c.8.600 1.300 1.400 1.300 2.400h6c0-1 .5-1.800 1.300-2.400A7.500 7.500 0 0012 1.500zM9 19h6v1.500a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></symbol>
+</defs></svg>
 <main id="home">
-  <header><h1>Cantinho</h1><p id="progress"></p>
-    <button id="start" class="primary"></button>
-    <button id="install" hidden>Instalar no celular</button>
-    <p id="ios" hidden>Para instalar: no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p>
-  </header>
-  <div id="rooms"></div>
+  <div id="hero"></div>
+  <header><h1>Cantinho</h1><p id="ios" hidden>Para instalar: toque em Compartilhar e depois em “Adicionar à Tela de Início”</p></header>
+  <section>
+    <div id="next"><b></b><i></i></div>
+    <button id="start" class="btn yellow"></button>
+    <div id="rooms"></div>
+  </section>
 </main>
 <main id="play" hidden>
-  <nav><button id="back" aria-label="Voltar">←</button><h2 id="title"></h2><button id="restart" aria-label="Recomeçar fase">↻</button><button id="sound" aria-label="Som">🔊</button></nav>
-  <div id="wrap"><svg id="stage" viewBox="0 0 360 640"></svg><p id="msg" role="status"></p></div>
-  <div id="tools" class="row"><button id="undo">↩️ Desfazer</button><button id="hint">💡 Dica</button><button id="fill">🧺 Encher <b></b></button></div>
-  <section id="panel" hidden><h2></h2><p></p><div class="row"><button id="alt"></button><button id="main" class="primary"></button></div></section>
+  <svg id="stage"></svg>
+  <div id="top"><h2 id="title"></h2></div>
+  <button id="undo" class="round" aria-label="Desfazer"><svg><use href="#i-undo"/></svg></button>
+  <button id="hint" class="round" aria-label="Dica"><svg><use href="#i-bulb"/></svg></button>
+  <p id="msg" role="status"></p>
 </main>
+<button id="gear" class="round" aria-label="Opções"><svg><use href="#i-gear"/></svg></button>
+<div id="panel" hidden><section><h2></h2><p></p><div id="actions"></div></section></div>
+<script src="sprites.js"></script>
 <script src="art.js"></script>
 <script src="core.js"></script>
 <script src="game.js"></script>
