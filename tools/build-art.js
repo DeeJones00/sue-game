@@ -2,7 +2,7 @@
 // Uso: baixe o pacote "@lobehub/fluent-emoji-3d" e rode: node tools/build-art.js <pasta assets do pacote>
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright');
 const root = path.join(__dirname, '..'), assets = process.argv[2], rooms = require('./rooms.js'), cat = require('./cat.js');
-const { KINDS } = new Function(fs.readFileSync(root + '/art.js') + ';return {KINDS}')();
+const { KINDS, ROOMS } = new Function(fs.readFileSync(root + '/art.js') + ';return {KINDS, ROOMS}')();
 const ids = [...new Set([...Object.keys(cat), ...Object.values(KINDS).flat(), ...rooms.flatMap(r => r.ok.map(o => o[0]))])];
 const uri = id => { if (cat[id]) return 'data:image/svg+xml;base64,' + Buffer.from(cat[id]).toString('base64'); const h = id.split('_')[0], f = [h, h + '-fe0f'].map(n => `${assets}/${n}.webp`).find(fs.existsSync); return 'data:image/webp;base64,' + fs.readFileSync(f, 'base64'); };
 const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data.split(',')[1], 'base64'));
@@ -60,11 +60,27 @@ const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data
     write(`rooms/${i}${ok ? '-ok' : ''}.webp`, await page.evaluate(async s => { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await im.decode(); const c = document.createElement('canvas'); c.width = 800; c.height = 1600; c.getContext('2d').drawImage(im, 0, 0); return c.toDataURL('image/webp', .84); }, svg));
   }
   // miniaturas da tela inicial e ícone do app
-  for (const i of rooms.keys()) write(`rooms/${i}-mini.webp`, await page.evaluate(async u => { const im = new Image(); im.src = u; await im.decode(); const c = document.createElement('canvas'); c.width = c.height = 260; c.getContext('2d').drawImage(im, 0, 440, 800, 800, 0, 0, 260, 260); return c.toDataURL('image/webp', .85); }, 'data:image/webp;base64,' + fs.readFileSync(`${root}/rooms/${i}-ok.webp`, 'base64')));
+  // miniaturas da casa: arrumada (mini), bagunçada (mess) e bagunçada em cinza (lock)
+  for (const [i, room] of ROOMS.entries()) {
+    const wide = i > 7, size = wide ? [900, 402] : [520, 450], b64 = f => 'data:image/webp;base64,' + fs.readFileSync(`${root}/rooms/${i}${f}.webp`, 'base64');
+    const mess = room.kinds.map(k => KINDS[k].filter(id => !cat[id])).filter(a => a.length).flatMap((a, k) => [0, 1, 2].map(j => sprites[a[(j + k) % a.length]]));
+    const out = await page.evaluate(async ({ size: [W, H], wide, clean, ok, mess }) => {
+      const img = async u => { const im = new Image(); im.src = u; await im.decode(); return im; }, y0 = wide ? 790 : 500, z = W / 800, res = {};
+      const draw = async (src, items, gray) => {
+        const c = document.createElement('canvas'); c.width = W; c.height = H; const X = c.getContext('2d'); X.imageSmoothingQuality = 'high'; if (gray) X.filter = 'grayscale(1) brightness(.82) contrast(.9)';
+        X.drawImage(await img(src), 0, y0, 800, H / z, 0, 0, W, H);
+        const ims = await Promise.all(items.map(s => img(s[2]))), at = items.map((s, k) => ({ im: ims[k], x: (k * .618 % 1) * W, y: H * ((wide ? .12 : .42) + ((k * 7) % items.length) / items.length * (wide ? .8 : .52)), r: Math.sin(k * 5) * .4, q: 92 * (wide ? 1.05 : .82) / Math.max(s[0], s[1]), s })).sort((a, b) => a.y - b.y);
+        for (const o of at) { X.save(); X.translate(o.x, o.y); X.rotate(o.r); const w = o.s[0] * o.q, h = o.s[1] * o.q; X.drawImage(o.im, -w / 2, -h / 2, w, h); X.restore(); }
+        return c.toDataURL('image/webp', .84);
+      };
+      return { mini: await draw(ok, []), mess: await draw(clean, mess), lock: await draw(clean, mess, true) };
+    }, { size, wide, clean: b64(''), ok: b64('-ok'), mess });
+    for (const k in out) write(`rooms/${i}-${k}.webp`, out[k]);
+  }
   const put = (id, x, y, s, a) => `<image href="${sprites[id][2]}" x="${x}" y="${y}" width="${s}" height="${s}" transform="rotate(${a} ${x + s / 2} ${y + s / 2})"/>`;
   for (const [n, s] of [['icon-192', 192], ['icon-512', 512], ['apple-touch-icon', 180]]) {
     await page.setViewportSize({ width: s, height: s });
-    await page.setContent(`<body style="margin:0"><svg width="${s}" height="${s}" viewBox="0 0 100 100" style="display:block"><defs><radialGradient id="a" cy=".35"><stop stop-color="#ffe9a8"/><stop offset="1" stop-color="#ff9f6b"/></radialGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="#5aa9ff"/><stop offset="1" stop-color="#1f6fe5"/></linearGradient></defs><rect width="100" height="100" fill="url(#a)"/>${put('1f337', 58, 14, 32, 14)}${put('1f4d5', 11, 20, 32, -16)}${put('1f9f8', 26, 12, 48, 0)}<path d="M17 56H83L77 86Q76 90 72 90H28Q24 90 23 86Z" fill="url(#b)" stroke="#123a91" stroke-width="2.5"/><rect x="12" y="49" width="76" height="12" rx="5" fill="#6db6ff" stroke="#123a91" stroke-width="2.5"/><path d="M50 82C34 72 41 63 50 70C59 63 66 72 50 82" fill="#fff"/></svg>`);
+    await page.setContent(`<body style="margin:0"><svg width="${s}" height="${s}" viewBox="0 0 100 100" style="display:block"><defs><radialGradient id="a" cy=".35"><stop stop-color="#ffe9a8"/><stop offset="1" stop-color="#ff9f6b"/></radialGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="#5aa9ff"/><stop offset="1" stop-color="#1f6fe5"/></linearGradient></defs><rect width="100" height="100" fill="url(#a)"/>${put('1f337', 58, 14, 32, 14)}${put('1f4d5', 11, 20, 32, -16)}${put('gato-sentado', 19, 7, 62, 0)}<path d="M17 56H83L77 86Q76 90 72 90H28Q24 90 23 86Z" fill="url(#b)" stroke="#123a91" stroke-width="2.5"/><rect x="12" y="49" width="76" height="12" rx="5" fill="#6db6ff" stroke="#123a91" stroke-width="2.5"/><path d="M50 82C34 72 41 63 50 70C59 63 66 72 50 82" fill="#fff"/></svg>`);
     await page.screenshot({ path: `${root}/icons/${n}.png` });
   }
   fs.writeFileSync(root + '/sprites.js', '// Gerado por tools/build-art.js: [largura, altura, contornos] de cada objeto\nself.SPRITES = ' + JSON.stringify(Object.fromEntries(ids.map(id => [id, [sprites[id][0], sprites[id][1], sprites[id][3]]]))) + ';\n');

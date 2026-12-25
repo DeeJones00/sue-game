@@ -5,6 +5,7 @@ Sem anúncios, sem cronômetro, e funciona sem internet. O progresso fica salvo 
 
 - `art.js`: objetos que as caixas pedem e cômodos
 - `core.js`: regras e criação das fases (toda fase é criada com uma solução garantida)
+- `house.js`: desenho da casa
 - `game.js`: telas, toques e animações
 - `sw.js`: funcionamento sem internet (aumente a versão em `CACHE` a cada mudança publicada)
 - `tools/build-art.js`: gera as imagens e os contornos dos objetos

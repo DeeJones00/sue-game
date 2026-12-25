@@ -19,7 +19,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 
 /* jogo */
 #stage{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-#stage text{font-family:Lilita,sans-serif;fill:#fff;stroke:#123a91;stroke-width:3.2;stroke-linejoin:round;paint-order:stroke;text-anchor:middle}
+#stage text,#plan text{font-family:Lilita,sans-serif;fill:#fff;stroke:#123a91;stroke-width:3.2;stroke-linejoin:round;paint-order:stroke;text-anchor:middle}
 #top{position:absolute;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top) + 6px) 16px 0;height:calc(env(safe-area-inset-top) + 52px);pointer-events:none}
 #title{line-height:44px;font-size:22px;text-shadow:0 2px 0 #4b2433,0 0 3px #4b2433,0 0 3px #4b2433,0 0 3px #4b2433}
 #gear{width:44px;height:44px;top:calc(env(safe-area-inset-top) + 6px);right:max(12px,calc(50vw - 30vh + 12px))}
@@ -53,11 +53,20 @@ h1{font-size:clamp(52px,17vw,76px);line-height:1;color:#ffd83d;transform:rotate(
 #next{display:flex;align-items:center;gap:10px;margin:0 24px 10px;font-size:18px;text-shadow:0 2px 0 #123a91}
 #next i{flex:1;height:18px;border-radius:9px;border:3px solid #123a91;background:linear-gradient(90deg,#ffd83d var(--p),#d9ecff var(--p))}
 #start{width:calc(100% - 48px);margin:0 24px 14px;font-size:30px;min-height:68px}
-#rooms{display:flex;gap:10px;overflow-x:auto;padding:2px 24px 4px;scrollbar-width:none;touch-action:pan-x}
-#rooms *{touch-action:pan-x}
-#rooms::-webkit-scrollbar{display:none}
-.card{flex:none;width:104px;border-radius:16px;overflow:hidden;border:3px solid #123a91;background:#2f7ff0}
-.card img{display:block;width:100%;height:92px;object-fit:cover}
-.card span{display:block;font-size:14px;padding:4px 2px 6px;text-shadow:0 1px 0 #123a91}
-.locked img{filter:grayscale(1) brightness(.6)}
+#tour{width:calc(100% - 48px);margin:0 24px 6px}
+
+/* a casa */
+#house,#room{background:#7fce5a}
+#scroll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;background:linear-gradient(#5fb4f8 50%,#ffdf9b 50%);padding-top:calc(env(safe-area-inset-top) + 20px);padding-bottom:calc(env(safe-area-inset-bottom) + 84px)}
+#scroll::-webkit-scrollbar{display:none}
+#plan{display:block;width:100%;overflow:visible}
+.cell{cursor:pointer}.cell rect{pointer-events:all}
+.back{left:12px;top:calc(env(safe-area-inset-top) + 6px);width:44px;height:44px}
+#go{position:absolute;left:24px;right:24px;bottom:calc(env(safe-area-inset-bottom) + 12px)}
+#view{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#room.lock #view{filter:grayscale(1) brightness(.8)}
+#room h2{position:absolute;top:calc(env(safe-area-inset-top) + 6px);left:62px;right:62px;line-height:44px;text-align:center;font-size:28px;text-shadow:0 2px 0 #123a91,0 0 4px #123a91,0 0 4px #123a91;pointer-events:none}
+.side{top:46%}#prev{left:10px}#succ{right:10px}#succ svg{transform:scaleX(-1)}
+#room section{position:absolute;left:24px;right:24px;bottom:calc(env(safe-area-inset-bottom) + 16px);text-align:center}
+#room p{display:inline-block;margin-bottom:10px;padding:7px 16px;border-radius:14px;border:2px solid #7cc0ff;background:#123a91ee;font-size:17px}
 @media(prefers-reduced-motion:reduce){#panel,#panel section{animation:none}}
