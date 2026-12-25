@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cantinho</title>
+<meta name="description" content="Um jogo tranquilo de arrumar a casa, sem anúncios.">
+<meta name="theme-color" content="#fff6ea">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cantinho">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <header><h1>Cantinho</h1><p id="progress"></p>
+    <button id="install" class="primary" hidden>Instalar no celular</button>
+    <p id="ios" hidden>Para instalar: no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início”.</p>
+  </header>
+  <div id="rooms"></div>
+</main>
+<main id="play" hidden>
+  <nav><button id="back" aria-label="Voltar">←</button><h2 id="title"></h2><button id="hint" aria-label="Dica">💡</button><button id="sound" aria-label="Som">🔊</button></nav>
+  <p id="msg" aria-live="polite"></p>
+  <div id="wrap"><svg id="stage" viewBox="0 0 360 640"></svg></div>
+  <section id="finish" hidden><h2></h2><p>Escolha a cor da parede</p><div id="swatches"></div><div class="row"><button id="again">Arrumar de novo</button><button id="next" class="primary"></button></div></section>
+</main>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
