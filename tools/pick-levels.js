@@ -2,7 +2,7 @@
 // pedem ou, se não houver, o que libera na hora algo pedido. Quanto mais ele perde, mais a fase exige planejar.
 // Uso: node tools/pick-levels.js
 const fs = require('fs'), root = require('path').join(__dirname, '..'), read = f => fs.readFileSync(`${root}/${f}`, 'utf8');
-const g = new Function(`const self = {}, SEEDS = [];${read('sprites.js')};const SPRITES = self.SPRITES;${read('art.js')};${read('core.js')};return { rng, trySeed, start, take, won, isFree, wanted, suggest }`)();
+const g = new Function(`const self = {}, SEEDS = [];${read('sprites.js')};const SPRITES = self.SPRITES;${read('spots.js')};${read('art.js')};${read('core.js')};return { rng, trySeed, start, take, won, isFree, wanted, suggest }`)();
 const LEVELS = 150, TRIES = 120, GAMES = 40;
 const goal = n => n === 0 ? .1 : n === 1 ? .3 : n === 2 ? .45 : n < 5 ? .6 : n < 15 ? .75 : .85; // quanto o jogador atento deve perder
 

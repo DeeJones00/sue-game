@@ -26,7 +26,7 @@ const Land = (() => {
       if (i === home) { const [a, b] = spot(i, side * .4, side * .86); html += img('sprites/gato-sentado.webp', a - 42, b - 106, 84, 108, 'pet'); }
     }
     for (const [t, x, y, s] of LAND.trees) html += img(`house/tree${t}.webp`, x - 60 * s, y - 170 * s, 120 * s, 190 * s);
-    for (const i of LAND.rooms.keys()) { const [a, b] = spot(i, side / 2, side / 2); html += `<b class="tag ${state(i)}" data-i="${i}" style="left:${a - F.x}px;top:${b - F.y}px">${state(i) === 'lock' ? '<svg><use href="#i-lock"/></svg>' : ''}${text(i)}</b>`; }
+    for (const i of LAND.rooms.keys()) { const [a, b] = spot(i, side * .76, side * .76); html += `<b class="tag ${state(i)}" data-i="${i}" style="left:${a - F.x}px;top:${b - F.y}px">${state(i) === 'lock' ? '<svg><use href="#i-lock"/></svg>' : ''}${text(i)}</b>`; }
     layer.style.width = F.w + 'px'; layer.style.height = F.h + 'px'; layer.innerHTML = html; place();
   }
   function go(i, glide, low = 0) { // leva a câmera a um cômodo; low: quanto a ficha cobre embaixo

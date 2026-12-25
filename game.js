@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const KEY = 'cantinho-2', V = 6; // V muda quando a criação das fases muda
+const KEY = 'cantinho-2', V = 8; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
@@ -40,14 +40,14 @@ async function meow(el) {
     s.connect(g).connect(ac.destination); s.start(); meow.count = (meow.count || 0) + 1;
   } catch { }
 }
-const onCat = (room, x, y) => { const c = LAND.cats[room]; return !!c && Math.hypot(c[0] - x, c[1] - y) < c[2]; }; // gatinho desenhado no cômodo arrumado (medidas 400x800)
+const onCat = (room, x, y) => { const c = LAND.cats[room]; return !!c && Math.hypot(c[0] - x, c[1] - y) < c[2]; }; // gatinho desenhado no cômodo arrumado (medidas do cenário)
 
 /* imagens */
 const loaded = {};
 const load = src => loaded[src] = loaded[src] || new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => { delete loaded[src]; ok(null); }; im.src = src; });
 const spriteUrl = id => `sprites/${id}.webp`;
 const picture = (id, w, h) => `<image href="${spriteUrl(id)}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}"/>`;
-const fit = (id, s) => { const [w, h] = SPRITES[id], z = s / Math.max(w, h); return picture(id, w * z, h * z); };
+const fit = (id, s) => { const [w, h, , size] = SPRITES[id], z = s / Math.max(...size); return picture(id, w * z, h * z); };
 
 /* tela inicial */
 const roomDone = r => save.level >= (r + 1) * PER_ROOM;
@@ -63,8 +63,8 @@ $('#cat').onclick = e => meow(e.currentTarget);
 $('#panel img').onclick = e => meow(e.currentTarget);
 $('#home').addEventListener('click', e => { // o gatinho do cômodo ao fundo (imagem em cover, 50% 62%)
   if (e.target.closest('button,#cat')) return;
-  const W = $('#hero').clientWidth, H = $('#hero').clientHeight, z = Math.max(W / 400, H / 800);
-  if (onCat(roomOf(save.level), (e.clientX - (W - 400 * z) * .5) / z, (e.clientY - (H - 800 * z) * .62) / z)) meow();
+  const W = $('#hero').clientWidth, H = $('#hero').clientHeight, z = Math.max(W / SCENE.w, H / SCENE.h);
+  if (onCat(roomOf(save.level), (e.clientX - (W - SCENE.w * z) * .5) / z, (e.clientY - (H - SCENE.h * z) * .62) / z)) meow();
 });
 $('#panel').addEventListener('click', e => { if (e.target.closest('button,img') || !level || !won(st)) return; const q = spot(e); if (onCat(level.room, q.x, q.y)) meow(); });
 $('#start').onclick = () => open(save.level);
@@ -96,15 +96,16 @@ $('#leave').onclick = home;
 const HELP = { undo: 3, hint: 3, fill: 1 }; // ajudas por fase
 let level = null, st, past, uses, msgTimer, opening = 0;
 const svg = $('#stage');
-// O cenário tem 400x800 e fica preso embaixo; hudY é o topo das caixas
-let hudY = 0;
-const BX = k => 84 + k * 116, TX = i => 56 + i * 48, BY = () => hudY + 58, TY = () => hudY + 127;
+// O cenário (SCENE) fica preso embaixo; hudY é o topo das caixas e hs o tamanho delas (desenhadas para 360 de largura)
+let hudY = 0, hs = 1;
+const MID = SCENE.w / 2, BX = k => MID + (k - 1) * 116 * hs, TX = i => MID + (i - 3) * 48 * hs, BY = () => hudY + 58 * hs, TY = () => hudY + 127 * hs;
 function layout() {
   const w = svg.clientWidth, h = svg.clientHeight; if (!w) return;
-  let W = 360, H = 360 * h / w; if (H < 660) { H = 660; W = H * w / h; } if (H > 800) { H = 800; W = H * w / h; }
-  svg.setAttribute('viewBox', `${200 - W / 2} ${800 - H} ${W} ${H}`);
-  hudY = 800 - H + $('#top').offsetHeight * H / h;
-  $('#msg').style.top = (TY() + 32 - 800 + H) * h / H + 'px';
+  let W = 480, H = W * h / w; if (H < 920) { H = Math.min(920, SCENE.w * h / w); W = H * w / h; } if (H > SCENE.h) { H = SCENE.h; W = H * w / h; }
+  svg.setAttribute('viewBox', `${MID - W / 2} ${SCENE.h - H} ${W} ${H}`);
+  hudY = SCENE.h - H + $('#top').offsetHeight * H / h;
+  hs = Math.min(W / 370, (TOP - hudY) / 151); // as caixas nunca cobrem a área dos objetos
+  $('#msg').style.top = (TY() + 32 * hs - SCENE.h + H) * h / H + 'px';
   if (level && !won(st)) drawHud();
 }
 addEventListener('resize', layout);
@@ -117,10 +118,11 @@ async function open(n, fresh) {
   await Promise.all([load(`rooms/${L.room}.webp`), load(`rooms/${L.room}-ok.webp`), ...ids.map(id => load(spriteUrl(id)))]);
   if (ticket !== opening) return;
   level = L; st = start(L); past = []; uses = { ...HELP };
+  if (fresh && n === save.level) { save.mid = null; persist(); }
   if (!fresh && save.mid && save.mid.n === n && save.mid.v === V) ({ st, uses } = JSON.parse(JSON.stringify(save.mid)));
   show('play');
   $('#title').textContent = `Fase ${n + 1}`;
-  svg.innerHTML = `${DEFS}<image href="rooms/${L.room}.webp" width="400" height="800"/><g id="pile"></g><g id="hud"></g><g id="fx"></g>`;
+  svg.innerHTML = `${DEFS}<image href="rooms/${L.room}.webp" width="${SCENE.w}" height="${SCENE.h}"/><g id="pile"></g><g id="hud"></g><g id="fx"></g>`;
   drawPile(); layout();
   say(n === 0 ? 'Toque nos objetos que as caixas pedem' : n === 1 ? 'O que está embaixo só sai depois do que está em cima' : '', 5000);
   check();
@@ -129,20 +131,20 @@ function drawPile() {
   $('#pile').innerHTML = st.left.map(i => { const o = level.items[i]; return `<g data-i="${i}" transform="translate(${o.x},${o.y}) rotate(${o.r * 57.3})"><g>${picture(o.id, o.w, o.h)}</g></g>`; }).join('');
 }
 function label(t) { // uma ou duas linhas
-  const w = t.split(' '), two = t.length > 9 && w.length > 1, cut = w.length > 2 ? w.length - (w[w.length - 1].length > 7 ? 1 : 2) + (w.length > 3 ? 1 : 0) : 1;
+  const w = t.split(' '), two = (t.length > 9 && w.length > 1), cut = w.length > 2 ? w.length - (w[w.length - 1].length > 7 ? 1 : 2) + (w.length > 3 ? 1 : 0) : 1;
   const rows = two ? [w.slice(0, cut).join(' '), w.slice(cut).join(' ')] : [t], big = Math.max(...rows.map(r => r.length));
-  return rows.map((r, i) => `<text y="${two ? i * 16 - 5 : 4}" font-size="${big > 11 ? 13.5 : 15.5}">${r}</text>`).join('');
+  return rows.map((r, i) => `<text y="${two ? i * 16 - 5 : 4}" font-size="${big > 13 ? 12 : big > 11 ? 13.5 : 15.5}">${r}</text>`).join('');
 }
 function drawHud(fresh) {
   $('#hud').innerHTML = st.baskets.map((b, k) => {
     const x = BX(k), y = BY();
-    if (!b) return `<g transform="translate(${x},${y})" opacity=".75"><path d="M-49 -22H49L45 34Q44 38 40 38H-40Q-44 38 -45 34Z" fill="#7f97dc" stroke="#30489c" stroke-width="2.5"/><rect x="-54" y="-32" width="108" height="15" rx="5" fill="#9db2ec" stroke="#30489c" stroke-width="2.5"/><path d="M-12 8l9 9 16 -18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-    return `<g transform="translate(${x},${y})"><g class="bin" data-k="${k}">${uses.fill ? `<g data-fill="${k}"><rect x="-37" y="-55" width="74" height="30" rx="8" fill="#1b6cf0" stroke="#123a91" stroke-width="2.5"/><rect x="-32" y="-51" width="64" height="19" rx="6" fill="url(#gy)" stroke="#8f4a0c" stroke-width="1.5"/><text y="-37" font-size="12" style="stroke:#8f4a0c;stroke-width:2.6">Encher</text></g>` : ''}
+    if (!b) return `<g transform="translate(${x},${y}) scale(${hs})" opacity=".75"><path d="M-49 -22H49L45 34Q44 38 40 38H-40Q-44 38 -45 34Z" fill="#7f97dc" stroke="#30489c" stroke-width="2.5"/><rect x="-54" y="-32" width="108" height="15" rx="5" fill="#9db2ec" stroke="#30489c" stroke-width="2.5"/><path d="M-12 8l9 9 16 -18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    return `<g transform="translate(${x},${y}) scale(${hs})"><g class="bin" data-k="${k}">${uses.fill ? `<g data-fill="${k}"><rect x="-37" y="-55" width="74" height="30" rx="8" fill="#1b6cf0" stroke="#123a91" stroke-width="2.5"/><rect x="-32" y="-51" width="64" height="19" rx="6" fill="url(#gy)" stroke="#8f4a0c" stroke-width="1.5"/><text y="-37" font-size="12" style="stroke:#8f4a0c;stroke-width:2.6">Encher</text></g>` : ''}
       <path d="M-50 -24H50L46 34Q45 39 40 39H-40Q-45 39 -46 34Z" fill="url(#gb)" stroke="#123a91" stroke-width="2.5"/><path d="M-45 -14L-41 34M45 -14L41 34" stroke="#2f7bea" stroke-width="5"/>
       <rect x="-54" y="-33" width="108" height="19" rx="6" fill="url(#gr)" stroke="#123a91" stroke-width="2.5"/><rect x="-47" y="-29" width="94" height="6" rx="2" fill="#0f3f9e"/><path d="M-48 -18H48" stroke="#8cc8ff" stroke-width="2" stroke-linecap="round"/>
       <path d="M-26 39V30Q-26 24 -20 24H20Q26 24 26 30V39Z" fill="#2f7bea" stroke="#1a5fd0" stroke-width="1.5"/><g transform="translate(0,1)">${label(b.kind)}</g><text y="36" font-size="13.5">${b.have}/${b.need}</text></g></g>`;
-  }).join('') + `<g transform="translate(0,${TY()})"><rect x="28" y="-21" width="344" height="43" rx="13" fill="#f6e9e4" stroke="#123a91" stroke-width="6"/><rect x="28" y="-21" width="344" height="43" rx="13" fill="none" stroke="${st.tray.length > 5 ? '#ff4f5e' : '#3f9bff'}" stroke-width="3"/>`
-    + Array.from({ length: TRAY_SIZE }, (_, i) => { const t = st.tray[i]; return `<g transform="translate(${TX(i)},0)"><rect x="-19" y="-17" width="38" height="35" rx="7" fill="#e6c9c5" stroke="#c9a3a2" stroke-width="1.5"/>${t === undefined ? '' : fit(level.items[t].id, 33)}</g>`; }).join('') + '</g>';
+  }).join('') + `<g transform="translate(${MID},${TY()}) scale(${hs}) translate(-200,0)"><rect x="28" y="-21" width="344" height="43" rx="13" fill="#f6e9e4" stroke="#123a91" stroke-width="6"/><rect x="28" y="-21" width="344" height="43" rx="13" fill="none" stroke="${st.tray.length > 5 ? '#ff4f5e' : '#3f9bff'}" stroke-width="3"/>`
+    + Array.from({ length: TRAY_SIZE }, (_, i) => { const t = st.tray[i]; return `<g transform="translate(${56 + i * 48},0)"><rect x="-19" y="-17" width="38" height="35" rx="7" fill="#e6c9c5" stroke="#c9a3a2" stroke-width="1.5"/>${t === undefined ? '' : fit(level.items[t].id, 33)}</g>`; }).join('') + '</g>';
   $('#undo').disabled = !past.length || !uses.undo; $('#hint').disabled = !uses.hint;
   $('#undo b').textContent = uses.undo; $('#hint b').textContent = uses.hint;
   if (fresh >= 0) $(`.bin[data-k="${fresh}"]`)?.animate([{ transform: 'translateY(-24px) scale(.7)', opacity: 0 }, { transform: 'translateY(4px) scale(1.05)', opacity: 1, offset: .7 }, { transform: 'none' }], 320);
@@ -164,7 +166,7 @@ function fly(i, x, y, then) {
     .onfinish = () => { g.remove(); if (level === current && $('#panel').hidden) then(); };
 }
 const remember = () => past.push({ st: clone(st), fill: uses.fill });
-const changed = () => { save.mid = { v: V, n: level.n, st, uses }; persist(); };
+const changed = () => { if (level.n !== save.level) return; save.mid = { v: V, n: level.n, st, uses }; persist(); };
 
 function tap(i) {
   if (!$('#panel').hidden) return;
@@ -185,7 +187,7 @@ function tap(i) {
 const topAt = (x, y) => { for (let k = st.left.length - 1; k >= 0; k--) if (touches(level.items[st.left[k]], x, y)) return st.left[k]; return null; };
 function hit(p) { // objeto mais de cima sob o dedo; se cair num vão, vale o que estiver encostado
   const i = topAt(p.x, p.y); if (i !== null) return i;
-  for (const d of [4, 8]) for (let k = 0; k < 8; k++) { const j = topAt(p.x + Math.cos(k * .785) * d, p.y + Math.sin(k * .785) * d); if (j !== null) return j; }
+  for (const d of [4, 8, 12]) for (let k = 0; k < 8; k++) { const j = topAt(p.x + Math.cos(k * .785) * d, p.y + Math.sin(k * .785) * d); if (j !== null) return j; }
   return null;
 }
 function outline(i, color) { // desenha o contorno real do objeto por um instante
@@ -198,7 +200,7 @@ const spot = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.cli
 svg.addEventListener('pointerdown', e => {
   if (!level || !$('#panel').hidden) return;
   const f = e.target.closest('[data-fill]'); if (f) return fill(+f.dataset.fill);
-  const q = spot(e); if (q.y < TY() + 24) return;
+  const q = spot(e); if (q.y < TY() + 24 * hs) return;
   const i = hit(q); if (i !== null) tap(i);
 });
 
@@ -212,20 +214,19 @@ function panel(title, text, buttons, low, cat) {
 function closePanel() { $('#panel').hidden = true; $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = false; }
 function options() {
   const sound = [save.sound ? 'Som: ligado' : 'Som: desligado', () => { save.sound = !save.sound; persist(); unlock(); sfx.pop(); options(); }];
-  panel('Opções', '', level ? [['Continuar', closePanel, true], sound, ['Recomeçar fase', () => open(level.n, true)], ['Ver a casa', () => house()], ['Início', home]] : [sound, ['Fechar', closePanel, true]]);
+  panel('Opções', '', level ? [['Continuar', () => { closePanel(); drawHud(); check(); }, true], sound, ['Recomeçar fase', () => open(level.n, true)], ['Ver a casa', () => house()], ['Início', home]] : [sound, ['Fechar', closePanel, true]]);
 }
 $('#gear').onclick = options;
 function check() {
   if (!$('#panel').hidden) return;
   const n = level.n;
   if (won(st)) {
-    const first = n === save.level; if (first) save.level++;
-    save.mid = null; persist(); sfx.win();
+    const first = n === save.level; if (first) { save.level++; save.mid = null; } persist(); sfx.win();
     $('#hud').innerHTML = '';
-    $('#pile').innerHTML = `<image href="rooms/${level.room}-ok.webp" width="400" height="800"/>`; $('#pile').animate([{ opacity: 0 }, { opacity: 1 }], 600);
-    for (let i = 0; i < 7; i++) sparkle(60 + Math.random() * 280, 250 + Math.random() * 320, 10);
-    const end = first && save.level % PER_ROOM === 0;
-    panel(end ? 'Cômodo arrumado!' : 'Muito bem!', end ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [['Próxima fase', () => open(n + 1), true], ['Ver a casa', () => house()]], true, 'gato-feliz');
+    $('#pile').innerHTML = `<image href="rooms/${level.room}-ok.webp" width="${SCENE.w}" height="${SCENE.h}"/>`; $('#pile').animate([{ opacity: 0 }, { opacity: 1 }], 600);
+    for (let i = 0; i < 7; i++) sparkle(70 + Math.random() * 380, 340 + Math.random() * 420, 10);
+    const end = first && save.level % PER_ROOM === 0, all = end && save.level === ROOMS.length * PER_ROOM;
+    panel(all ? 'Casa arrumada!' : end ? 'Cômodo arrumado!' : 'Muito bem!', all ? 'Todos os cômodos estão em ordem. Agora vêm novas bagunças!' : end && save.level < ROOMS.length * PER_ROOM ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [['Próxima fase', () => open(n + 1), true], ['Ver a casa', () => house()]], true, 'gato-feliz');
   } else if (stuck(level, st)) {
     sfx.no();
     panel('Bandeja cheia!', past.length && uses.undo ? 'Volte algumas jogadas ou comece de novo.' : 'Estude a pilha e tente outra ordem.', [...(past.length && uses.undo ? [[`Voltar 3 jogadas (${uses.undo})`, () => { closePanel(); undo(3); }, true]] : []), ['Recomeçar fase', () => open(n, true)]], false, 'gato-julgando');
