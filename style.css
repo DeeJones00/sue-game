@@ -65,7 +65,8 @@ h1{font-size:clamp(52px,17vw,76px);line-height:1;color:#ffd83d;transform:rotate(
 #land img{position:absolute;pointer-events:none;max-width:none}
 .pet{transform-origin:50% 100%;animation:pet 2.4s ease-in-out infinite}
 @keyframes pet{50%{transform:scale(1.03,.97)}}
-.tag{position:absolute;display:flex;align-items:center;gap:4px;padding:3px 10px;border-radius:14px;border:2px solid #123a91;background:#2478ee;font-size:14px;font-weight:400;white-space:nowrap;transform:translate(-50%,-50%) scale(var(--k));pointer-events:none}
+.tag{position:absolute;left:0;top:0;will-change:transform;display:flex;align-items:center;gap:4px;padding:3px 10px;border-radius:14px;border:2px solid #123a91;background:#2478ee;font-size:14px;font-weight:400;white-space:nowrap;pointer-events:none}
+#closer,#farther{right:12px;top:calc(env(safe-area-inset-top) + 8px)}#farther{top:calc(env(safe-area-inset-top) + 70px)}
 .tag svg{width:16px;height:16px}
 .tag.ok{background:#35a853;border-color:#17632d}.tag.lock{background:#6f778f;border-color:#3b4260}
 .back{left:12px;top:calc(env(safe-area-inset-top) + 6px);width:44px;height:44px}

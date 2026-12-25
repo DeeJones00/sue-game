@@ -1,6 +1,7 @@
 // Terreno da casa em 3D: jardim, telhado, fonte, cerca, rua e praia. Os cômodos são imagens à parte, encaixadas por cima.
 const rooms = require('./rooms.js'), { pt, R } = rooms, { poly, box, cyl, onF, r, c, el, ln, times, bush, shadow, clip, lite, dark } = rooms.art;
-const FRAME = { x: -910, y: -290, w: 2520, h: 1950 }, H = 3 * R;
+// MID: faixa da casa, em boa resolução; acima e abaixo dela o terreno é mais simples (só aparece com o mapa afastado)
+const FRAME = { x: -910, y: -1520, w: 2520, h: 4900 }, MID = [-290, 1950], H = 3 * R;
 const C = 110, W = H + C, X2 = R + C, X3 = X2 + R; // corredor, largura da casa e início das colunas da ala social
 // Planta. Ala íntima (esquerda): closet, quarto, banheiro. Corredor da porta de entrada até o fundo.
 // Ala social (direita): escritório, sala e varanda; sala de Natal e cozinha, que dá para o piquenique no jardim.
@@ -24,14 +25,17 @@ function roof(alongY) { // água do telhado que desce até a parede externa
 function base() {
   const G = '#86d052';
   let s = `<rect x="${FRAME.x}" y="${FRAME.y}" width="${FRAME.w}" height="${FRAME.h}" fill="${G}"/>`;
-  s += times(420, i => { const x = FRAME.x + (i * 397) % FRAME.w, y = FRAME.y + (i * 211) % FRAME.h; return ln(`M${x} ${y}q3 -9 5 -1q3 -8 6 0`, i % 2 ? '#68ae40' : '#b0e87c', 2); });
+  s += times(1050, i => { const x = FRAME.x + (i * 397) % FRAME.w, y = FRAME.y + (i * 211) % FRAME.h; return ln(`M${x} ${y}q3 -9 5 -1q3 -8 6 0`, i % 2 ? '#68ae40' : '#b0e87c', 2); });
   // praia e mar
   const sx = W + 70;
-  s += quad(sx, -500, 460, 2900, '#ffdf9b', '#d9b06a') + times(140, i => c(...pt(sx + 10 + (i * 71) % 430, -300 + (i * 137) % 1500), 1.4, '#e3b35f')) + quad(sx + 445, -700, 900, 3300, '#ffffff', 'none') + quad(sx + 465, -700, 900, 3300, '#3fc6da', 'none') + quad(sx + 540, -700, 900, 3300, '#25a9c9', 'none')
-    + times(40, i => { const [a, b] = pt(sx + 490 + (i * 43) % 300, -200 + (i * 171) % 1400); return ln(`M${a} ${b}q9 -6 18 0t18 0`, '#b9f0f5', 3); });
+  s += quad(sx, -2600, 460, 7200, '#ffdf9b', '#d9b06a') + times(420, i => c(...pt(sx + 10 + (i * 71) % 430, -2500 + (i * 137) % 6800), 1.4, '#e3b35f')) + quad(sx + 445, -2600, 3600, 7200, '#ffffff', 'none') + quad(sx + 465, -2600, 3600, 7200, '#3fc6da', 'none') + quad(sx + 540, -2600, 3600, 7200, '#25a9c9', 'none')
+    + times(260, i => { const [a, b] = pt(sx + 490 + (i * 143) % 1900, -1500 + (i * 171) % 5600); return ln(`M${a} ${b}q9 -6 18 0t18 0`, '#b9f0f5', 3); });
   // rua, calçada e cerca
   const fy = H + 370;
-  s += quad(-700, fy + 20, 1770, 60, '#e9d9bd', '#b39f7f') + times(30, i => ln(`M${pt(-700 + i * 60, fy + 20).join(' ')}L${pt(-700 + i * 60, fy + 80).join(' ')}`, '#c9b592', 2)) + quad(-700, fy + 80, 1770, 260, '#6d6f80', '#4c4d5c') + times(16, i => quad(-660 + i * 110, fy + 200, 60, 9, '#fff4d8', 'none'));
+  const x0 = -2500, len = sx - 60 - x0; // a rua termina no calçadão da praia
+  s += quad(x0, fy + 20, len, 60, '#e9d9bd', '#b39f7f') + times(Math.floor(len / 60), i => ln(`M${pt(x0 + i * 60, fy + 20).join(' ')}L${pt(x0 + i * 60, fy + 80).join(' ')}`, '#c9b592', 2)) + quad(x0, fy + 80, len, 260, '#6d6f80', '#4c4d5c') + times(Math.floor(len / 110), i => quad(x0 + 40 + i * 110, fy + 200, 60, 9, '#fff4d8', 'none')) + quad(x0, fy + 340, len, 60, '#e9d9bd', '#b39f7f') + quad(sx - 60, fy + 20, 60, 2600, '#e9d9bd', '#b39f7f');
+  // bosque em volta: atrás da casa e do outro lado da rua
+  s += Array.from({ length: 90 }, (_, i) => [FRAME.x + (i * 613) % FRAME.w, FRAME.y + 60 + (i * 389) % (FRAME.h - 60), i]).filter(([a, b]) => { const u = (a - 260) / .866, v = (b - 440) * 2, x = (u + v) / 2, y = (v - u) / 2; return x < sx - 130 && (y > fy + 470 || x + y < -1050 || x < -900 && y < fy - 60); }).sort((p, q) => p[1] - q[1]).map(([a, b, i]) => (i % 3 ? conifer : roundTree)(a, b, 1.2 + i % 4 * .1)).join('');
   // caminho de pedra e fonte
   const stone = (x, y, w, d) => quad(x, y, w, d, '#d8cdb8', '#a3957c') + times(Math.floor(w / 34) * Math.floor(d / 34), i => { const n = Math.floor(w / 34); return quad(x + (i % n) * 34 + 2, y + (i / n | 0) * 34 + 2, 30, 30, i % 3 ? '#e8dfcc' : '#d9cdb6', '#b5a78c'); });
   s += stone(R + C / 2 - 36, H + 60, 72, 310) + onF(R + C / 2, H + 205, 0, `<circle r="112" fill="#d8cdb8" stroke="#a3957c" stroke-width="3"/><circle r="100" fill="#e8dfcc"/>`);
@@ -70,4 +74,4 @@ const [hx0] = pt(R, H), [hx1] = pt(R + C, 0), hallBox = [Math.floor(hx0) - 40, M
 const ORDER = [...PLACES.keys()].sort((a, b) => PLACES[a][0] - PLACES[b][0] || PLACES[a][1] - PLACES[b][1]); // de trás para a frente; o corredor entra depois da ala íntima
 // árvores desenhadas por cima dos cômodos: [tipo, x, y, tamanho] já em medidas de tela
 const TREES = [[0, -130, H + 250, 1.2], [1, -240, H + 110, 1.15], [0, 214, H + 285, 1], [0, 650, H + 280, 1]].map(([t, x, y, s]) => [t, ...pt(x, y).map(Math.round), s]);
-module.exports = { FRAME, PLACES, ORDER, TREES, base, hall, hallBox, trees: [conifer, roundTree] };
+module.exports = { FRAME, MID, PLACES, ORDER, TREES, base, hall, hallBox, trees: [conifer, roundTree] };

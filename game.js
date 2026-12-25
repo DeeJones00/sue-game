@@ -12,8 +12,13 @@ $('#stage').addEventListener('touchstart', e => e.preventDefault(), { passive: f
 let ac;
 function unlock() {
   if (!save.sound) return;
-  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch { }
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback'; // sem isto, a chave de silencioso do iPhone corta todo o som do jogo
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume();
+  } catch { }
 }
+function hush() { ac?.close().catch(() => { }); ac = null; }
+document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); }); // ao voltar, o iPhone pode deixar o áudio antigo mudo: o próximo toque cria outro
 document.addEventListener('touchend', unlock); document.addEventListener('click', unlock);
 function tone(freq, t = 0, len = .15, type = 'sine', vol = .12) {
   if (!save.sound || !ac) return;
@@ -28,14 +33,14 @@ const sfx = {
 };
 
 // miados: tocar no gatinho, em qualquer tela
-const meows = [1, 2, 3].map(k => fetch(`sounds/miado-${k}.mp3`).then(r => r.arrayBuffer()).catch(() => null)), voices = [];
+const fetchMeow = k => fetch(`sounds/miado-${k + 1}.mp3`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), meows = [0, 1, 2].map(fetchMeow), voices = [];
 let lastMeow = -1;
 async function meow(el) {
   el?.animate([{ transform: 'none' }, { transform: 'scale(1.08,.9)' }, { transform: 'scale(.95,1.08)' }, { transform: 'none' }], 320);
   unlock(); if (!save.sound || !ac) return;
   const k = lastMeow = (lastMeow + 1 + (Math.random() * 2 | 0)) % meows.length;
   try {
-    voices[k] = voices[k] || await ac.decodeAudioData((await meows[k]).slice(0));
+    voices[k] = voices[k] || await ac.decodeAudioData((await meows[k] || await (meows[k] = fetchMeow(k))).slice(0));
     const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = voices[k]; s.playbackRate.value = .94 + Math.random() * .12; g.gain.value = .8;
     s.connect(g).connect(ac.destination); s.start(); meow.count = (meow.count || 0) + 1;
   } catch { }
@@ -90,7 +95,7 @@ function visit(i, glide = true) {
 Land.onpet = meow;
 Land.onroom = i => { if (i >= 0) { sfx.pop(); visit(i); } };
 $('#prev').onclick = () => Land.onroom(inside - 1); $('#succ').onclick = () => Land.onroom(inside + 1);
-$('#leave').onclick = home;
+$('#leave').onclick = home; $('#closer').onclick = () => Land.zoom(1.6); $('#farther').onclick = () => Land.zoom(1 / 1.6);
 
 /* partida */
 const HELP = { undo: 3, hint: 3, fill: 1 }; // ajudas por fase
@@ -263,7 +268,7 @@ function panel(title, text, buttons, low, cat) {
 }
 function closePanel() { $('#panel').hidden = true; $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = false; }
 function options() {
-  const sound = [save.sound ? 'Som: ligado' : 'Som: desligado', () => { save.sound = !save.sound; persist(); unlock(); sfx.pop(); options(); }];
+  const sound = [save.sound ? 'Som: ligado' : 'Som: desligado', () => { save.sound = !save.sound; persist(); if (!save.sound) hush(); unlock(); sfx.pop(); options(); }];
   panel('Opções', '', level ? [['Continuar', () => { closePanel(); drawHud(); check(); }, true], sound, ['Recomeçar fase', () => open(level.n, true)], ['Ver a casa', () => house()], ['Início', home]] : [sound, ['Fechar', closePanel, true]]);
 }
 $('#gear').onclick = options;
