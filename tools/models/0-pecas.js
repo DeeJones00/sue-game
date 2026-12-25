@@ -73,9 +73,11 @@ var PECAS = k => {
   const rotulo = (r, h, bg, motif = '', { r1 = r, ...o } = {}) => { const W = 2 * PI * r; return lathe([[r, 0], [r1, h]], '#fff', { map: art(fill(bg, W, h) + rep(4, i => `<g transform="translate(${W * (.125 + .25 * i)} ${h / 2}) scale(-1 1)">${motif}</g>`), W, h), gloss: .3, ...o }); };
   // desenho em volta de uma bola: svg de 100x50 (100 = volta inteira)
   const bola = (r, svg, o) => ball(r, r, r, '#fff', { map: art(`<g transform="translate(100 0) scale(-1 1)">${svg}</g>`, 100, 50), gloss: .8, ...o });
-  const chao = g => { g.updateMatrixWorld(true); const q = group(g), z = new V.Box3().setFromObject(g, true).min.z; g.position.z -= z; return q; }; // assenta a peça no chão
+  const chao = g => { const q = group(g), p = new V.Vector3(); let z = 1e3; q.updateMatrixWorld(true); g.traverse(m => { if (m.isMesh) { const a = m.geometry.attributes.position; for (let i = 0; i < a.count; i++) { p.fromBufferAttribute(a, i).applyMatrix4(m.matrixWorld); if (p.z < z) z = p.z; } } }); return group(q.at(0, 0, -z)); }; // assenta a peça no chão
   // dobra um ponto (x, s, altura) na quina do móvel; s0: quanto de s fica em cima
   const quina = (x0 = 0, s0 = 0, r = 2.4) => (x, s, h = 0) => { s -= s0; const a = r * PI / 2; if (s < 0) return [x + x0, s, h]; if (s < a) return [x + x0, sin(s / r) * (r + h), cos(s / r) * (r + h) - r]; return [x + x0, r + h - 1, -r - (s - a)]; };
+  // desenho redondo deitado (svg de 2R x 2R): ao contrário do adesivo, faz sombra redonda
+  const disco = (R, svg, o) => mesh(uvw(48, 4, (u, v) => { const a = u * 2 * PI, x = cos(a) * v, y = sin(a) * v; return [x * R, y * R, .1, .5 + x / 2, .5 - y / 2]; }), '#fff', { map: art(svg, 2 * R, 2 * R), gloss: .25, line: 0, ...o });
   const lados = f => group([0, 1, 2, 3].map(i => f(i).rz(i * 90))); // o mesmo nas quatro faces
   const estrela = (R, r = R * .5, n = 5, a0 = 90) => 'M' + Array.from({ length: n * 2 }, (_, i) => { const a = (a0 + i * 180 / n) * PI / 180, q = i % 2 ? r : R; return `${(cos(a) * q).toFixed(2)} ${(sin(a) * q).toFixed(2)}`; }).join('L') + 'Z';
   const coracao = s => `M0 ${-s}C${-s * 1.9} ${s * .3} ${-s * 1.1} ${s * 1.4} 0 ${s * .55}C${s * 1.1} ${s * 1.4} ${s * 1.9} ${s * .3} 0 ${-s}Z`; // ponta para y negativo
@@ -84,5 +86,5 @@ var PECAS = k => {
   const encosta = (g, h, col, a = 10) => group(g.rx(a).at(0, 3, .6), box(4, 1.6, h * .8, col, { b: .5 }).rx(-16).at(0, -h * .28, .2)); // porta-retrato inclinado, com o pé de trás
   // laço de fita olhando para +y, nó na origem
   const laco = (s, col, { rabos = true } = {}) => group([-1, 1].map(m => limb([[m * s * .15, 0, 0], [m * s * .75, .4, s * .42], [m * s * 1.15, 0, s * .1], [m * s * .8, .2, -s * .32], [m * s * .15, 0, 0]], [s * .1, s * .2, s * .24, s * .2, s * .1], col, { flat: 1.9, ref: [0, 1, 0], gloss: .35 })), rabos && [-1, 1].map(m => limb([[0, -.3, 0], [m * s * .45, .1, -s * .5], [m * s * .7, .2, -s * 1.05]], [s * .1, s * .18, s * .24], col, { flat: .5, ref: [0, 1, 0] })), oval(s * .24, s * .24, s * .27, col, { gloss: .4 }).at(0, .6, 0));
-  return Object.assign(k, { art, uvw, sheet, limb, oval, pat, pano, folded, drape, rolo, puff, leaf, flor, rosa, rosinha, box, vira, olho, rosto, frente, rotulo, bola, chao, quina, lados, estrela, coracao, moldura, encosta, laco, rep });
+  return Object.assign(k, { art, uvw, sheet, limb, oval, pat, pano, folded, drape, rolo, puff, leaf, flor, rosa, rosinha, box, vira, olho, rosto, frente, rotulo, bola, chao, quina, lados, estrela, coracao, moldura, encosta, laco, disco, rep });
 };

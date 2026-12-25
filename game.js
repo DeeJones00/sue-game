@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const KEY = 'cantinho-2', V = 9; // V muda quando a criação das fases muda
+const KEY = 'cantinho-2', V = 10; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
@@ -124,11 +124,15 @@ async function open(n, fresh) {
   $('#title').textContent = `Fase ${n + 1}`;
   svg.innerHTML = `${DEFS}<image href="rooms/${L.room}.webp" width="${SCENE.w}" height="${SCENE.h}"/><g id="pile"></g><g id="hud"></g><g id="fx"></g>`;
   drawPile(); layout();
-  say(n === 0 ? 'Toque nos objetos que as caixas pedem' : n === 1 ? 'O que está embaixo só sai depois do que está em cima' : '', 5000);
+  say(n === 0 ? 'Toque nos objetos que as caixas pedem' : n === 1 ? 'Tire antes o que está em cima' : '', 5000);
   check();
 }
+function inCell(o, i) { // dentro de um vão de estante: a prancha de cima e a divisória escondem o fundo do objeto
+  const [X, Y, Z, w, h, s] = o.cell, L = s === 'L', p = (t, z) => iso(...(L ? [X + t, Y] : [X, Y + t]), z).map((v, k) => v - (k ? o.y : o.x)), a = -w / 2 - (L ? 14 : 0), b = w / 2 + (L ? 0 : 14);
+  return `<clipPath id="v${i}"><path d="M${p(a, Z + h - 1)}L${p(b, Z + h - 1)}L${p(b, Z - 14)}L${p(a, Z - 14)}Z"/></clipPath>`;
+}
 function drawPile() {
-  $('#pile').innerHTML = st.left.map(i => { const o = level.items[i]; return `<g data-i="${i}" transform="translate(${o.x},${o.y}) rotate(${o.r * 57.3})"><g>${picture(o.id, o.w, o.h)}</g></g>`; }).join('');
+  $('#pile').innerHTML = st.left.map(i => { const o = level.items[i]; return `<g data-i="${i}" transform="translate(${o.x},${o.y}) rotate(${o.r * 57.3})">${o.cell ? inCell(o, i) : ''}<g${o.cell ? ` clip-path="url(#v${i})"` : ''}>${picture(o.id, o.w, o.h)}</g></g>`; }).join('');
 }
 function label(t) { // uma ou duas linhas
   const w = t.split(' '), two = (t.length > 9 && w.length > 1), cut = w.length > 2 ? w.length - (w[w.length - 1].length > 7 ? 1 : 2) + (w.length > 3 ? 1 : 0) : 1;
@@ -150,7 +154,7 @@ function drawHud(fresh) {
   if (fresh >= 0) $(`.bin[data-k="${fresh}"]`)?.animate([{ transform: 'translateY(-24px) scale(.7)', opacity: 0 }, { transform: 'translateY(4px) scale(1.05)', opacity: 1, offset: .7 }, { transform: 'none' }], 320);
 }
 const node = i => $(`#pile [data-i="${i}"]`);
-const wiggle = i => node(i)?.firstElementChild.animate([0, -10, 10, -6, 0].map(d => ({ transform: `rotate(${d}deg)` })), 330);
+const wiggle = i => node(i)?.lastElementChild.animate([0, -10, 10, -6, 0].map(d => ({ transform: `rotate(${d}deg)` })), 330);
 function sparkle(x, y, n = 8) {
   for (let i = 0; i < n; i++) {
     const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'), a = i / n * 6.283, R = 40 + i % 2 * 18;

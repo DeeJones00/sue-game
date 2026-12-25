@@ -16,7 +16,7 @@ function plays(L, rand, attentive) {
 }
 function pick(n) {
   let best = null, solved = 0;
-  for (let t = 0; t < TRIES || ((!best || best.off > .25) && t < TRIES * 5); t++) {
+  for (let t = 0; t < TRIES || ((!best || best.off > .25) && t < TRIES * 20); t++) {
     const L = g.trySeed(n, t); if (!L) continue; solved++;
     const rand = g.rng(t + 1); let lost = 0; for (let k = 0; k < GAMES; k++) lost += !plays(L, rand, true);
     const off = Math.abs(lost / GAMES - goal(n)); if (!best || off < best.off) best = { off, t, lost: lost / GAMES, L };

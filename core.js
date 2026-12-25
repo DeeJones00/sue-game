@@ -79,6 +79,7 @@ function overlaps(low, high) { // qualquer sobreposição visível bloqueia (1,5
   return false;
 }
 
+const WET = ['Pato', 'Esponja', 'Sabonete', 'Balde']; // o que pode ficar na água
 const TOP = 350; // acima disso ficam as caixas
 const iso = (x, y, z) => [SCENE.w / 2 + (x - y) * .866, SCENE.y0 + (x + y) * .5 - z]; // do cômodo em 3D para a tela
 // Caixas em 3D: [x0, y0, z0, x1, y1, z1]
@@ -103,10 +104,11 @@ function scatter(all, room, size, rand, mix) {
   const room4 = (o, under) => items.every(q => q === under || q.hang || !hits(o.box, q.box, 4 + Math.min(o.box[3] - o.box[0], o.box[4] - o.box[1], q.box[3] - q.box[0], q.box[4] - q.box[1]) * .2));
   const spots = mix([...P.edge.map(e => ['d' + e[3].toLowerCase(), e]), ...P.wall.map(e => [e[3] === 'L' ? 'wl' : 'wr', e])]);
   let hung = Math.round(all.length * .2);
-  const area = P.top.map(t => t[3] * t[4] * (t[5] < 0 ? .4 : 1)), sum = area.reduce((a, b) => a + b, 0);
+  const area = P.top.map(t => (t[3] * t[4]) ** .7 * (t[5] < 0 ? .5 : 1)), sum = area.reduce((a, b) => a + b, 0);
   const some = () => { let v = rand() * sum, i = 0; while ((v -= area[i]) > 0 && i < area.length - 1) i++; return P.top[i]; };
+  const used = {}, low = id => SPRITES[id][5][5] * size < 17; // baixinho: pode empilhar mais
   for (const kind of all) {
-    const ids = mix(KINDS[kind]); let o = null;
+    const ids = mix(KINDS[kind]).sort((a, b) => (used[a] || 0) - (used[b] || 0)); let o = null; // varia os modelos
     if (hung > 0) for (const id of ids) { // pendurado, se houver lugar do tipo certo
       const i = spots.findIndex(s => s[0] === side(id)); if (i < 0) continue;
       const [t, [X, Y, Z, , own]] = spots.splice(i, 1)[0], f = SPRITES[id][5]; o = put(kind, id, X, Y, t[0] === 'w' ? Z - f[5] * size : Z, own);
@@ -119,20 +121,20 @@ function scatter(all, room, size, rand, mix) {
       if (way < .12 && P.cell.length) { // vão de estante: só o que cabe em pé e na profundidade
         const [X, Y, Z, w, h, s, own] = pick(P.cell), [a, b] = s === 'L' ? [fw, fd] : [fd, fw]; if (a + b * .5 > w + 5 || z1 + b * .8 > h + 5) continue;
         o = s === 'L' ? put(kind, id, X - (x0 + x1) / 2 - b * .2, Y + 3 - y1, Z, own) : put(kind, id, X + 3 - x1, Y - (y0 + y1) / 2 - b * .2, Z, own);
-        if (o && !room4(o)) o = null;
+        if (o && !room4(o)) o = null; else if (o) o.cell = [X, Y, Z, w, h, s];
       } else if (way < .55 && items.length > 4) { // em cima de outro de topo plano
-        const u = pick(items), low = u.box[5] - u.at[2] < 17, [a, b, , c, d] = SPRITES[u.id][5]; let lid = u.hang || u.level > 2 ? null : SPRITES[u.id][6] || (low ? [a * .8, b * .8, c * .8, d * .8] : null); if (!lid) continue;
-        lid = lid.map(v => v * size); const W = lid[2] - lid[0], D = lid[3] - lid[1]; if (W * D < fw * fd * .3 || Math.max(fw - W, fd - D) > 24) continue;
+        const u = pick(items), [a, b, , c, d] = SPRITES[u.id][5]; let lid = u.hang || u.cell || u.id === id || (u.level || 0) >= (low(u.id) ? 2 : 1) ? null : SPRITES[u.id][6] || (low(u.id) ? [a * .8, b * .8, c * .8, d * .8] : null); if (!lid) continue;
+        lid = lid.map(v => v * size); const W = lid[2] - lid[0], D = lid[3] - lid[1]; if (W * D < fw * fd * .3 || Math.max(fw - W, fd - D) > 18) continue;
         o = put(kind, id, u.at[0] + (lid[0] + lid[2]) / 2 - (x0 + x1) / 2 + (rand() - .5) * W * .45, u.at[1] + (lid[1] + lid[3]) / 2 - (y0 + y1) / 2 + (rand() - .5) * D * .45, u.box[5] - (SPRITES[u.id][6] ? .3 : 3), u.own);
         if (o && !room4(o, u)) o = null; else if (o) o.level = (u.level || 0) + 1;
       } else { // num tampo, assento, tapete ou no chão; pode passar um pouco da beirada
-        const [X, Y, Z, w, d, own] = some(), ox = 5 + fw * .16, oy = 5 + fd * .16, gx = w + 2 * ox - fw, gy = d + 2 * oy - fd; if (gx < 0 || gy < 0) continue;
+        const [X, Y, Z, w, d, own, wet] = some(), over = v => z1 < 24 ? 5 + v * .16 : 3 + v * .1, ox = over(fw), oy = over(fd), gx = w + 2 * ox - fw, gy = d + 2 * oy - fd; if (gx < 0 || gy < 0 || (wet && !WET.includes(kind))) continue;
         o = put(kind, id, X - ox - x0 + rand() * gx, Y - oy - y0 + rand() * gy, Z, own); if (o && !room4(o)) o = null;
       }
       if (o) { o.near = items.filter(q => Math.abs(q.x - o.x) < (q.w + o.w) * .3 && Math.abs(q.y - o.y) < (q.h + o.h) * .3).length + rand(); fits.push(o); o = null; }
     }
     o ||= fits.sort((a, b) => b.near - a.near)[0]; if (!o) return null;
-    items.push(o);
+    items.push(o); used[o.id] = (used[o.id] || 0) + 1;
   }
   // de trás para a frente, como os móveis
   const out = [], done = new Set(), key = o => (o.box[0] + o.box[1] + o.box[3] + o.box[4]) / 2 + (o.hang ? 0 : o.at[2] * .02), list = [...items].sort((a, b) => key(a) - key(b));
