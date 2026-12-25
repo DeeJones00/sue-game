@@ -1,10 +1,10 @@
 // Gera sprites/, rooms/ e sprites.js.
 // Uso: baixe o pacote "@lobehub/fluent-emoji-3d" e rode: node tools/build-art.js <pasta assets do pacote>
 const fs = require('fs'), path = require('path'), { chromium } = require('playwright');
-const root = path.join(__dirname, '..'), assets = process.argv[2], rooms = require('./rooms.js');
+const root = path.join(__dirname, '..'), assets = process.argv[2], rooms = require('./rooms.js'), cat = require('./cat.js');
 const { KINDS } = new Function(fs.readFileSync(root + '/art.js') + ';return {KINDS}')();
-const ids = [...new Set([...Object.values(KINDS).flat(), ...rooms.flatMap(r => r.ok.map(o => o[0]))])];
-const uri = id => { const h = id.split('_')[0], f = [h, h + '-fe0f'].map(n => `${assets}/${n}.webp`).find(fs.existsSync); return 'data:image/webp;base64,' + fs.readFileSync(f, 'base64'); };
+const ids = [...new Set([...Object.keys(cat), ...Object.values(KINDS).flat(), ...rooms.flatMap(r => r.ok.map(o => o[0]))])];
+const uri = id => { if (cat[id]) return 'data:image/svg+xml;base64,' + Buffer.from(cat[id]).toString('base64'); const h = id.split('_')[0], f = [h, h + '-fe0f'].map(n => `${assets}/${n}.webp`).find(fs.existsSync); return 'data:image/webp;base64,' + fs.readFileSync(f, 'base64'); };
 const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data.split(',')[1], 'base64'));
 (async () => {
   for (const d of ['sprites', 'rooms']) fs.mkdirSync(path.join(root, d), { recursive: true });
@@ -28,7 +28,7 @@ const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data
       }
       const q = O.getImageData(0, 0, N, N).data; let x0 = N, y0 = N, x1 = 0, y1 = 0;
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (q[(y * N + x) * 4 + 3] > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-      const w = x1 - x0 + 1, h = y1 - y0 + 1, z = 190 / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.round(w * z); c.height = Math.round(h * z);
+      const w = x1 - x0 + 1, h = y1 - y0 + 1, z = (id.startsWith('gato') ? 380 : 190) / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.round(w * z); c.height = Math.round(h * z);
       const X = c.getContext('2d'); X.imageSmoothingQuality = 'high'; X.drawImage(o, x0, y0, w, h, 0, 0, c.width, c.height);
       // contorno real: segue a borda de cada parte e simplifica os pontos
       const W = c.width, H = c.height, px = X.getImageData(0, 0, W, H).data, solid = (x, y) => x >= 0 && y >= 0 && x < W && y < H && px[(y * W + x) * 4 + 3] > 128;

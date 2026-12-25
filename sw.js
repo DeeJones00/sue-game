@@ -1,5 +1,5 @@
 // Ao publicar mudanças, aumente a versão para atualizar o app instalado.
-const CACHE = 'cantinho-4';
+const CACHE = 'cantinho-5';
 importScripts('sprites.js');
 const FILES = ['./', 'index.html', 'style.css', 'sprites.js', 'seeds.js', 'art.js', 'core.js', 'game.js', 'manifest.webmanifest', 'fonts/lilita-one.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   ...Array.from({ length: 10 }, (_, i) => [`rooms/${i}.webp`, `rooms/${i}-ok.webp`, `rooms/${i}-mini.webp`]).flat(), ...Object.keys(SPRITES).map(id => `sprites/${id}.webp`)];

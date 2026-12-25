@@ -1,5 +1,6 @@
 // Objetos: "código do Fluent Emoji" ou "código_rotação de cor". Os arquivos saem de tools/build-art.js.
 const KINDS = {
+  'Gatinho': ['gato-sentado', 'gato-dormindo', 'gato-brincando'], // desenhado em tools/cat.js
   'Ursinho': ['1f9f8', '1f9f8_300'], 'Despertador': ['23f0', '23f0_200'], 'Livro': ['1f4d5', '1f4d7', '1f4d8', '1f4d9'], 'Quadro': ['1f5bc'], 'Novelo': ['1f9f6', '1f9f6_120', '1f9f6_240'],
   'Vela': ['1f56f'], 'Lâmpada': ['1f4a1'], 'Meias': ['1f9e6', '1f9e6_140'], 'Fone': ['1f3a7'], 'Videogame': ['1f3ae', '1f3ae_100'], 'Boneca': ['1fa86', '1fa86_220'], 'Planta': ['1fab4'],
   'Frigideira': ['1f373'], 'Panela': ['1f372'], 'Chaleira': ['1fad6', '1fad6_210'], 'Saleiro': ['1f9c2'], 'Colher': ['1f944'], 'Pote de mel': ['1f36f'], 'Faca': ['1f52a'], 'Café': ['2615'],
@@ -20,14 +21,14 @@ const KINDS = {
   'Snorkel': ['1f93f'], 'Pipa': ['1fa81'], 'Bola': ['1f3d0'], 'Coco': ['1f965'], 'Drinque': ['1f379'], 'Chinelo': ['1fa74', '1fa74_130'],
 };
 const ROOMS = [
-  ['Quarto', 'Ursinho,Despertador,Livro,Quadro,Novelo,Vela,Lâmpada,Meias,Fone,Videogame,Boneca,Planta'],
+  ['Quarto', 'Gatinho,Ursinho,Despertador,Livro,Quadro,Novelo,Vela,Lâmpada,Meias,Fone,Videogame,Boneca,Planta'],
   ['Cozinha', 'Frigideira,Panela,Chaleira,Saleiro,Colher,Pote de mel,Faca,Café,Enlatado,Tomate,Queijo,Pão,Cenoura'],
   ['Banheiro', 'Sabonete,Escova de dente,Loção,Papel higiênico,Esponja,Barbeador,Espelho,Balde,Batom,Pente,Desentupidor,Pato'],
-  ['Sala', 'Televisão,Rádio,Câmera,Telefone,Vaso,Buquê,Guitarra,Relógio de mesa,Dado,Violino,Vela,Quadro'],
+  ['Sala', 'Gatinho,Televisão,Rádio,Câmera,Telefone,Vaso,Buquê,Guitarra,Relógio de mesa,Dado,Violino,Vela,Quadro'],
   ['Escritório', 'Notebook,Lápis,Tesoura,Mochila,Microscópio,Impressora,Lupa,Pasta,Maleta,Régua,Troféu,Globo,Livro'],
-  ['Varanda', 'Cacto,Tulipa,Girassol,Cogumelo,Cesta,Joaninha,Borboleta,Luvas,Lanterna,Rosa,Balde,Planta'],
+  ['Varanda', 'Gatinho,Cacto,Tulipa,Girassol,Cogumelo,Cesta,Joaninha,Borboleta,Luvas,Lanterna,Rosa,Balde,Planta'],
   ['Closet', 'Camiseta,Vestido,Calça,Chapéu,Boné,Coroa,Salto alto,Tênis,Bota,Bolsa,Anel,Cachecol,Casaco,Óculos'],
-  ['Natal', 'Árvore,Presente,Estrela,Boneco de neve,Sino,Biscoito,Bala,Floco de neve,Trenó,Laço,Pirulito,Meias'],
+  ['Natal', 'Gatinho,Árvore,Presente,Estrela,Boneco de neve,Sino,Biscoito,Bala,Floco de neve,Trenó,Laço,Pirulito,Meias'],
   ['Piquenique', 'Maçã,Banana,Melancia,Morango,Uva,Pizza,Hambúrguer,Sanduíche,Cupcake,Rosquinha,Sorvete,Suco,Refrigerante,Cesta'],
   ['Praia', 'Concha,Guarda-sol,Óculos de sol,Biquíni,Bermuda,Caranguejo,Coral,Boia,Snorkel,Pipa,Bola,Coco,Drinque,Chinelo'],
 ].map(([name, kinds]) => ({ name, kinds: kinds.split(',') }));

@@ -15,4 +15,5 @@ Para testar no computador: `python3 -m http.server` e abra `http://localhost:800
 ## Créditos
 
 - Objetos: baseados no [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), da Microsoft (licença MIT, em `sprites/LICENSE.txt`)
+- Gatinho (Scottish Straight blue) e cenários: desenhados para este jogo
 - Fonte: Lilita One, de Juan Montoreano (licença OFL, em `fonts/LICENSE.txt`)

@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const KEY = 'cantinho-2', V = 4; // V muda quando a criação das fases muda
+const KEY = 'cantinho-2', V = 5; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
@@ -163,7 +163,8 @@ svg.addEventListener('pointerdown', e => {
 });
 
 /* janelas */
-function panel(title, text, buttons, low) {
+function panel(title, text, buttons, low, cat) {
+  $('#panel img').hidden = !cat; if (cat) $('#panel img').src = spriteUrl(cat);
   $('#panel h2').textContent = title; $('#panel p').textContent = text; $('#panel').classList.toggle('low', !!low);
   $('#actions').replaceChildren(...buttons.map(([t, fn, yellow]) => { const b = document.createElement('button'); b.className = 'btn' + (yellow ? ' yellow' : ''); b.textContent = t; b.onclick = fn; return b; }));
   $('#panel').hidden = false; $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = true; say('');
@@ -184,10 +185,10 @@ function check() {
     $('#pile').innerHTML = `<image href="rooms/${level.room}-ok.webp" width="400" height="800"/>`; $('#pile').animate([{ opacity: 0 }, { opacity: 1 }], 600);
     for (let i = 0; i < 7; i++) sparkle(60 + Math.random() * 280, 250 + Math.random() * 320, 10);
     const end = first && save.level % PER_ROOM === 0;
-    panel(end ? 'Cômodo arrumado!' : 'Muito bem!', end ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [['Próxima fase', () => open(n + 1), true], ['Ver a casa', home]], true);
+    panel(end ? 'Cômodo arrumado!' : 'Muito bem!', end ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [['Próxima fase', () => open(n + 1), true], ['Ver a casa', home]], true, 'gato-feliz');
   } else if (stuck(level, st)) {
     sfx.no();
-    panel('Bandeja cheia!', past.length && uses.undo ? 'Volte algumas jogadas ou comece de novo.' : 'Estude a pilha e tente outra ordem.', [...(past.length && uses.undo ? [[`Voltar 3 jogadas (${uses.undo})`, () => { closePanel(); undo(3); }, true]] : []), ['Recomeçar fase', () => open(n, true)]]);
+    panel('Bandeja cheia!', past.length && uses.undo ? 'Volte algumas jogadas ou comece de novo.' : 'Estude a pilha e tente outra ordem.', [...(past.length && uses.undo ? [[`Voltar 3 jogadas (${uses.undo})`, () => { closePanel(); undo(3); }, true]] : []), ['Recomeçar fase', () => open(n, true)]], false, 'gato-julgando');
   }
 }
 function undo(k = 1) {
@@ -209,5 +210,10 @@ function fill(k) {
 }
 
 $('#ios').hidden = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches;
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  // procura versão nova ao abrir e ao voltar para o app; quando ela fica pronta, recarrega (a partida fica salva)
+  const updating = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (updating) location.reload(); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => { }); }));
+}
 home();
