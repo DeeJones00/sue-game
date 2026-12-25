@@ -30,7 +30,26 @@ const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (q[(y * N + x) * 4 + 3] > 20) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
       const w = x1 - x0 + 1, h = y1 - y0 + 1, z = 190 / Math.max(w, h), c = document.createElement('canvas'); c.width = Math.round(w * z); c.height = Math.round(h * z);
       const X = c.getContext('2d'); X.imageSmoothingQuality = 'high'; X.drawImage(o, x0, y0, w, h, 0, 0, c.width, c.height);
-      out[id] = [c.width, c.height, c.toDataURL('image/webp', .86)];
+      // contorno real: segue a borda de cada parte e simplifica os pontos
+      const W = c.width, H = c.height, px = X.getImageData(0, 0, W, H).data, solid = (x, y) => x >= 0 && y >= 0 && x < W && y < H && px[(y * W + x) * 4 + 3] > 128;
+      const part = new Int32Array(W * H), loops = [];
+      for (let y = 0, tag = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        if (!solid(x, y) || part[y * W + x]) continue;
+        const todo = [[x, y]]; let area = 0; part[y * W + x] = ++tag;
+        while (todo.length) { const [a, b] = todo.pop(); area++; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (solid(a + i, b + j) && !part[(b + j) * W + a + i]) { part[(b + j) * W + a + i] = tag; todo.push([a + i, b + j]); } }
+        if (area < W * H * .01) continue;
+        const inside = (a, b) => a >= 0 && b >= 0 && a < W && b < H && part[b * W + a] === tag;
+        const pts = []; let a = x, b = y, dx = 1, dy = 0; // anda pela borda com a parte sempre à direita
+        do {
+          pts.push([a, b]);
+          const R = inside(a + (dx - dy - 1) / 2, b + (dy + dx - 1) / 2), F = inside(a + (dx + dy - 1) / 2, b + (dy - dx - 1) / 2);
+          if (F) [dx, dy] = [dy, -dx]; else if (!R) [dx, dy] = [-dy, dx];
+          a += dx; b += dy;
+        } while (a !== x || b !== y);
+        const slim = (p, e) => { if (p.length < 3) return p; const [s, t] = [p[0], p[p.length - 1]], l = Math.hypot(t[0] - s[0], t[1] - s[1]); let m = 0, k = 0; for (let i = 1; i < p.length - 1; i++) { const d = l ? Math.abs((t[0] - s[0]) * (s[1] - p[i][1]) - (s[0] - p[i][0]) * (t[1] - s[1])) / l : Math.hypot(p[i][0] - s[0], p[i][1] - s[1]); if (d > m) { m = d; k = i; } } return m > e ? [...slim(p.slice(0, k + 1), e).slice(0, -1), ...slim(p.slice(k), e)] : [s, t]; };
+        loops.push(slim([...pts, pts[0]], 1.6).slice(0, -1).flat());
+      }
+      out[id] = [W, H, c.toDataURL('image/webp', .86), loops];
     }
     return out;
   }, ids.map(id => [id, uri(id)]));
@@ -48,6 +67,6 @@ const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data
     await page.setContent(`<body style="margin:0"><svg width="${s}" height="${s}" viewBox="0 0 100 100" style="display:block"><defs><radialGradient id="a" cy=".35"><stop stop-color="#ffe9a8"/><stop offset="1" stop-color="#ff9f6b"/></radialGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="#5aa9ff"/><stop offset="1" stop-color="#1f6fe5"/></linearGradient></defs><rect width="100" height="100" fill="url(#a)"/>${put('1f337', 58, 14, 32, 14)}${put('1f4d5', 11, 20, 32, -16)}${put('1f9f8', 26, 12, 48, 0)}<path d="M17 56H83L77 86Q76 90 72 90H28Q24 90 23 86Z" fill="url(#b)" stroke="#123a91" stroke-width="2.5"/><rect x="12" y="49" width="76" height="12" rx="5" fill="#6db6ff" stroke="#123a91" stroke-width="2.5"/><path d="M50 82C34 72 41 63 50 70C59 63 66 72 50 82" fill="#fff"/></svg>`);
     await page.screenshot({ path: `${root}/icons/${n}.png` });
   }
-  fs.writeFileSync(root + '/sprites.js', '// Gerado por tools/build-art.js: [largura, altura] de cada objeto\nself.SPRITES = ' + JSON.stringify(Object.fromEntries(ids.map(id => [id, sprites[id].slice(0, 2)]))) + ';\n');
+  fs.writeFileSync(root + '/sprites.js', '// Gerado por tools/build-art.js: [largura, altura, contornos] de cada objeto\nself.SPRITES = ' + JSON.stringify(Object.fromEntries(ids.map(id => [id, [sprites[id][0], sprites[id][1], sprites[id][3]]]))) + ';\n');
   await browser.close(); console.log(ids.length, 'objetos');
 })();

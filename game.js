@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const KEY = 'cantinho-2', V = 3; // V muda quando a criação das fases muda
+const KEY = 'cantinho-2', V = 4; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
@@ -31,12 +31,6 @@ const sfx = {
 const loaded = {};
 const load = src => loaded[src] = loaded[src] || new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => { delete loaded[src]; ok(null); }; im.src = src; });
 const spriteUrl = id => `sprites/${id}.webp`;
-const masks = {}; // transparência de cada objeto, para o toque acertar o desenho e não o quadro em volta
-async function mask(id) {
-  const im = await load(spriteUrl(id)); if (masks[id] || !im) return;
-  const c = document.createElement('canvas'), w = c.width = Math.ceil(im.width / 4), h = c.height = Math.ceil(im.height / 4), x = c.getContext('2d');
-  x.drawImage(im, 0, 0, w, h); masks[id] = { w, h, d: x.getImageData(0, 0, w, h).data };
-}
 const picture = (id, w, h) => `<image href="${spriteUrl(id)}" x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}"/>`;
 const fit = (id, s) => { const [w, h] = SPRITES[id], z = s / Math.max(w, h); return picture(id, w * z, h * z); };
 
@@ -59,7 +53,8 @@ $('#rooms').onclick = e => {
 };
 
 /* partida */
-let level = null, st, past, fills, msgTimer, opening = 0;
+const HELP = { undo: 3, hint: 3, fill: 1 }; // ajudas por fase
+let level = null, st, past, uses, msgTimer, opening = 0;
 const svg = $('#stage');
 // O cenário tem 400x800 e fica preso embaixo; hudY é o topo das caixas
 let hudY = 0;
@@ -79,10 +74,10 @@ const DEFS = `<defs><linearGradient id="gb" x2="0" y2="1"><stop stop-color="#6eb
 async function open(n, fresh) {
   const ticket = ++opening, L = makeLevel(n);
   const ids = [...new Set(L.items.map(o => o.id))];
-  await Promise.all([load(`rooms/${L.room}.webp`), load(`rooms/${L.room}-ok.webp`), ...ids.map(mask)]);
+  await Promise.all([load(`rooms/${L.room}.webp`), load(`rooms/${L.room}-ok.webp`), ...ids.map(id => load(spriteUrl(id)))]);
   if (ticket !== opening) return;
-  level = L; st = start(L); past = []; fills = 2;
-  if (!fresh && save.mid && save.mid.n === n && save.mid.v === V) ({ st, fills } = JSON.parse(JSON.stringify(save.mid)));
+  level = L; st = start(L); past = []; uses = { ...HELP };
+  if (!fresh && save.mid && save.mid.n === n && save.mid.v === V) ({ st, uses } = JSON.parse(JSON.stringify(save.mid)));
   closePanel(); $('#home').hidden = true; $('#play').hidden = false;
   $('#title').textContent = `Fase ${n + 1}`;
   svg.innerHTML = `${DEFS}<image href="rooms/${L.room}.webp" width="400" height="800"/><g id="pile"></g><g id="hud"></g><g id="fx"></g>`;
@@ -102,13 +97,14 @@ function drawHud(fresh) {
   $('#hud').innerHTML = st.baskets.map((b, k) => {
     const x = BX(k), y = BY();
     if (!b) return `<g transform="translate(${x},${y})" opacity=".75"><path d="M-49 -22H49L45 34Q44 38 40 38H-40Q-44 38 -45 34Z" fill="#7f97dc" stroke="#30489c" stroke-width="2.5"/><rect x="-54" y="-32" width="108" height="15" rx="5" fill="#9db2ec" stroke="#30489c" stroke-width="2.5"/><path d="M-12 8l9 9 16 -18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></g>`;
-    return `<g transform="translate(${x},${y})"><g class="bin" data-k="${k}">${fills ? `<g data-fill="${k}"><rect x="-37" y="-55" width="74" height="30" rx="8" fill="#1b6cf0" stroke="#123a91" stroke-width="2.5"/><rect x="-32" y="-51" width="64" height="19" rx="6" fill="url(#gy)" stroke="#8f4a0c" stroke-width="1.5"/><text y="-37" font-size="12" style="stroke:#8f4a0c;stroke-width:2.6">Encher</text></g>` : ''}
+    return `<g transform="translate(${x},${y})"><g class="bin" data-k="${k}">${uses.fill ? `<g data-fill="${k}"><rect x="-37" y="-55" width="74" height="30" rx="8" fill="#1b6cf0" stroke="#123a91" stroke-width="2.5"/><rect x="-32" y="-51" width="64" height="19" rx="6" fill="url(#gy)" stroke="#8f4a0c" stroke-width="1.5"/><text y="-37" font-size="12" style="stroke:#8f4a0c;stroke-width:2.6">Encher</text></g>` : ''}
       <path d="M-50 -24H50L46 34Q45 39 40 39H-40Q-45 39 -46 34Z" fill="url(#gb)" stroke="#123a91" stroke-width="2.5"/><path d="M-45 -14L-41 34M45 -14L41 34" stroke="#2f7bea" stroke-width="5"/>
       <rect x="-54" y="-33" width="108" height="19" rx="6" fill="url(#gr)" stroke="#123a91" stroke-width="2.5"/><rect x="-47" y="-29" width="94" height="6" rx="2" fill="#0f3f9e"/><path d="M-48 -18H48" stroke="#8cc8ff" stroke-width="2" stroke-linecap="round"/>
       <path d="M-26 39V30Q-26 24 -20 24H20Q26 24 26 30V39Z" fill="#2f7bea" stroke="#1a5fd0" stroke-width="1.5"/><g transform="translate(0,1)">${label(b.kind)}</g><text y="36" font-size="13.5">${b.have}/${b.need}</text></g></g>`;
   }).join('') + `<g transform="translate(0,${TY()})"><rect x="28" y="-21" width="344" height="43" rx="13" fill="#f6e9e4" stroke="#123a91" stroke-width="6"/><rect x="28" y="-21" width="344" height="43" rx="13" fill="none" stroke="${st.tray.length > 5 ? '#ff4f5e' : '#3f9bff'}" stroke-width="3"/>`
     + Array.from({ length: TRAY_SIZE }, (_, i) => { const t = st.tray[i]; return `<g transform="translate(${TX(i)},0)"><rect x="-19" y="-17" width="38" height="35" rx="7" fill="#e6c9c5" stroke="#c9a3a2" stroke-width="1.5"/>${t === undefined ? '' : fit(level.items[t].id, 33)}</g>`; }).join('') + '</g>';
-  $('#undo').disabled = !past.length;
+  $('#undo').disabled = !past.length || !uses.undo; $('#hint').disabled = !uses.hint;
+  $('#undo b').textContent = uses.undo; $('#hint b').textContent = uses.hint;
   if (fresh >= 0) $(`.bin[data-k="${fresh}"]`)?.animate([{ transform: 'translateY(-24px) scale(.7)', opacity: 0 }, { transform: 'translateY(4px) scale(1.05)', opacity: 1, offset: .7 }, { transform: 'none' }], 320);
 }
 const node = i => $(`#pile [data-i="${i}"]`);
@@ -127,13 +123,13 @@ function fly(i, x, y, then) {
   g.animate([{ transform: `translate(${o.x}px,${o.y}px) rotate(${o.r}rad) scale(1)` }, { transform: `translate(${o.x + (x - o.x) * .3}px,${o.y + (y - o.y) * .3 - 20}px) rotate(0rad) scale(1.25)`, offset: .35 }, { transform: `translate(${x}px,${y}px) rotate(0rad) scale(.55)` }], { duration: 340, easing: 'ease-in-out' })
     .onfinish = () => { g.remove(); if (level === current && $('#panel').hidden) then(); };
 }
-const remember = () => past.push({ st: clone(st), fills });
-const changed = () => { save.mid = { v: V, n: level.n, st, fills }; persist(); };
+const remember = () => past.push({ st: clone(st), fill: uses.fill });
+const changed = () => { save.mid = { v: V, n: level.n, st, uses }; persist(); };
 
 function tap(i) {
   if (!$('#panel').hidden) return;
   const up = coversOf(level, st, i);
-  if (up.length) { wiggle(i); up.forEach(wiggle); sfx.no(); say('Tem algo em cima! Tire primeiro o que balançou'); return; }
+  if (up.length) { wiggle(i); up.forEach(j => outline(j, '#ff4f5e')); sfx.no(); say('Tire primeiro o que está em cima'); return; }
   remember();
   const to = take(level, st, i);
   if (!to) { past.pop(); wiggle(i); sfx.no(); say('A bandeja está cheia! Pegue algo que as caixas pedem'); return; }
@@ -146,15 +142,17 @@ function tap(i) {
     check();
   });
 }
-function hit(p) { // objeto mais de cima sob o dedo; se não houver, o mais próximo
-  let near = null, best = 26;
-  for (let k = st.left.length - 1; k >= 0; k--) {
-    const i = st.left[k], o = level.items[i], dx = p.x - o.x, dy = p.y - o.y, c = Math.cos(o.r), s = Math.sin(o.r), m = masks[o.id];
-    const u = (dx * c + dy * s) / o.w + .5, v = (dy * c - dx * s) / o.h + .5;
-    if (u >= 0 && u < 1 && v >= 0 && v < 1 && (!m || m.d[((v * m.h | 0) * m.w + (u * m.w | 0)) * 4 + 3] > 120)) return i;
-    const d = Math.hypot(dx, dy); if (d < best) { best = d; near = i; }
-  }
-  return near;
+const topAt = (x, y) => { for (let k = st.left.length - 1; k >= 0; k--) if (touches(level.items[st.left[k]], x, y)) return st.left[k]; return null; };
+function hit(p) { // objeto mais de cima sob o dedo; se cair num vão, vale o que estiver encostado
+  const i = topAt(p.x, p.y); if (i !== null) return i;
+  for (const d of [4, 8]) for (let k = 0; k < 8; k++) { const j = topAt(p.x + Math.cos(k * .785) * d, p.y + Math.sin(k * .785) * d); if (j !== null) return j; }
+  return null;
+}
+function outline(i, color) { // desenha o contorno real do objeto por um instante
+  const o = level.items[i], [w, h, loops] = SPRITES[o.id], g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  const d = loops.map(p => { let t = ''; for (let k = 0; k < p.length; k += 2) t += (k ? 'L' : 'M') + ((p[k] / w - .5) * o.w).toFixed(1) + ' ' + ((p[k + 1] / h - .5) * o.h).toFixed(1); return t + 'Z'; }).join('');
+  g.innerHTML = `<g transform="translate(${o.x},${o.y}) rotate(${o.r * 57.3})" fill="none" stroke-linejoin="round"><path d="${d}" stroke="#fff" stroke-width="7"/><path d="${d}" stroke="${color}" stroke-width="4"/></g>`;
+  $('#fx').append(g); g.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], 1100).onfinish = () => g.remove();
 }
 svg.addEventListener('pointerdown', e => {
   if (!level || !$('#panel').hidden) return;
@@ -189,21 +187,21 @@ function check() {
     panel(end ? 'Cômodo arrumado!' : 'Muito bem!', end ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [['Próxima fase', () => open(n + 1), true], ['Ver a casa', home]], true);
   } else if (stuck(level, st)) {
     sfx.no();
-    panel('Bandeja cheia!', 'Sem problema: volte algumas jogadas ou comece de novo.', [...(past.length ? [['Voltar 3 jogadas', () => { closePanel(); undo(3); }, true]] : []), ['Recomeçar fase', () => open(n, true)]]);
+    panel('Bandeja cheia!', past.length && uses.undo ? 'Volte algumas jogadas ou comece de novo.' : 'Estude a pilha e tente outra ordem.', [...(past.length && uses.undo ? [[`Voltar 3 jogadas (${uses.undo})`, () => { closePanel(); undo(3); }, true]] : []), ['Recomeçar fase', () => open(n, true)]]);
   }
 }
 function undo(k = 1) {
   let p; while (k-- && past.length) p = past.pop();
-  if (p) { ({ st, fills } = p); changed(); drawPile(); drawHud(); sfx.pop(); }
+  if (p) { st = p.st; uses.fill = p.fill; uses.undo--; changed(); drawPile(); drawHud(); sfx.pop(); }
 }
 $('#undo').onclick = () => undo();
 $('#hint').onclick = () => {
-  const i = suggest(level, st); if (i === undefined || i === null) return;
-  const o = level.items[i]; wiggle(i); sparkle(o.x, o.y, 12); sfx.pop();
+  const i = suggest(level, st); if (i === undefined || i === null || !uses.hint) return;
+  uses.hint--; changed(); drawHud(); outline(i, '#ffb400'); wiggle(i); sfx.pop();
 };
 function fill(k) {
-  const b = st.baskets[k]; if (!b || !fills) return;
-  remember(); fills--;
+  const b = st.baskets[k]; if (!b || !uses.fill) return;
+  remember(); uses.fill--;
   const got = st.left.filter(i => level.items[i].kind === b.kind).slice(-(b.need - b.have));
   got.forEach(i => { take(level, st, i); node(i).remove(); });
   changed(); sfx.pop();

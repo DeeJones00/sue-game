@@ -7,7 +7,8 @@ Sem anúncios, sem cronômetro, e funciona sem internet. O progresso fica salvo 
 - `core.js`: regras e criação das fases (toda fase é criada com uma solução garantida)
 - `game.js`: telas, toques e animações
 - `sw.js`: funcionamento sem internet (aumente a versão em `CACHE` a cada mudança publicada)
-- `tools/`: gera as imagens de `sprites/`, `rooms/` e `icons/`
+- `tools/build-art.js`: gera as imagens e os contornos dos objetos
+- `tools/pick-levels.js`: mede a dificuldade e escolhe as fases (rode de novo se mudar `core.js`, `art.js` ou os contornos)
 
 Para testar no computador: `python3 -m http.server` e abra `http://localhost:8000`.
 

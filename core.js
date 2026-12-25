@@ -54,27 +54,41 @@ function suggest(L, s) {
   return best && best.find(j => isFree(L, s, j));
 }
 
-function overlaps(low, high) { // mais de 20% do objeto de baixo está coberto?
-  const c1 = Math.cos(low.r), s1 = Math.sin(low.r), c2 = Math.cos(high.r), s2 = Math.sin(high.r);
-  if (Math.hypot(low.x - high.x, low.y - high.y) > 80) return false;
-  let hit = 0;
-  for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) {
-    const u = a / 3 * low.w * .4, v = b / 3 * low.h * .4;
-    const x = low.x + u * c1 - v * s1 - high.x, y = low.y + u * s1 + v * c1 - high.y;
-    if (Math.abs(x * c2 + y * s2) < high.w * .42 && Math.abs(y * c2 - x * s2) < high.h * .42) hit++;
+// Silhueta de cada objeto numa grade fina, preenchida a partir do contorno real
+const GRID = 48, shapes = {};
+function shape(id) {
+  if (shapes[id]) return shapes[id];
+  const [w, h, loops] = SPRITES[id], on = new Uint8Array(GRID * GRID), pts = [];
+  for (let j = 0; j < GRID; j++) for (let i = 0; i < GRID; i++) {
+    const x = (i + .5) / GRID * w, y = (j + .5) / GRID * h;
+    const inside = loops.some(p => { let c = false; for (let a = 0, b = p.length - 2; a < p.length; b = a, a += 2) if (p[a + 1] > y !== p[b + 1] > y && x < (p[b] - p[a]) * (y - p[a + 1]) / (p[b + 1] - p[a + 1]) + p[a]) c = !c; return c; });
+    if (inside) { on[j * GRID + i] = 1; pts.push([(i + .5) / GRID - .5, (j + .5) / GRID - .5]); }
   }
-  return hit > 49 * .2;
+  return shapes[id] = { on, pts };
+}
+function touches(o, x, y) { // o ponto está dentro do contorno do objeto?
+  const c = Math.cos(o.r), s = Math.sin(o.r), dx = x - o.x, dy = y - o.y;
+  const u = (dx * c + dy * s) / o.w + .5, v = (dy * c - dx * s) / o.h + .5;
+  return u >= 0 && u < 1 && v >= 0 && v < 1 && !!shape(o.id).on[(v * GRID | 0) * GRID + (u * GRID | 0)];
+}
+function overlaps(low, high) { // qualquer sobreposição visível bloqueia (1,5% é só um encostar de bordas)
+  if (Math.hypot(low.x - high.x, low.y - high.y) > (Math.hypot(low.w, low.h) + Math.hypot(high.w, high.h)) / 2) return false;
+  const { pts } = shape(low.id), c = Math.cos(low.r), s = Math.sin(low.r), limit = pts.length * .015;
+  let hit = 0;
+  for (const [u, v] of pts) { const a = u * low.w, b = v * low.h; if (touches(high, low.x + a * c - b * s, low.y + a * s + b * c) && ++hit > limit) return true; }
+  return false;
 }
 
-function attempt(n, rand, limit) {
+function attempt(n, rand, limit) { // limit: máximo de espaços da bandeja que a solução pode usar
   const room = ROOMS[roomOf(n)], pick = a => a[rand() * a.length | 0];
   const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const names = mix(room.kinds).slice(0, Math.min(10, 4 + (n / 2 | 0)));
-  let specs = Array.from({ length: Math.min(17, 4 + Math.round(n * .7)) }, (_, i) => [names[i % names.length], n < 2 ? 3 : 3 + (rand() * 3 | 0)]);
+  const big = 56 - Math.min(8, n * .4), wild = 1 + rand() * 2.2; // tamanho dos objetos e variação na ordem das caixas
+  const names = mix(room.kinds).slice(0, Math.min(11, 6 + (n / 2 | 0)));
+  let specs = Array.from({ length: Math.min(15, 6 + Math.round(n * .6)) }, (_, i) => [names[i % names.length], n < 1 ? 3 : 3 + (rand() * 3 | 0)]);
   const all = mix(specs.flatMap(([k, c]) => Array(c).fill(k)));
-  const H = Math.min(370, 110 + all.length * 4), items = [];
+  const H = Math.min(375, 70 + all.length * 5.6), items = [];
   for (const kind of all) {
-    const id = pick(KINDS[kind]), [w, h] = SPRITES[id], z = Math.min(56 / Math.sqrt(w * h), 68 / Math.max(w, h));
+    const id = pick(KINDS[kind]), [w, h] = SPRITES[id], z = Math.min(big / Math.sqrt(w * h), big * 1.2 / Math.max(w, h));
     let best, far = -1;
     for (let t = 0; t < 5; t++) {
       const x = 50 + rand() * 300, y = 735 - rand() * H;
@@ -93,7 +107,7 @@ function attempt(n, rand, limit) {
       const digs = s.left.filter(i => items[i].kind === k).map(i => digFor(L, s, i)).sort((a, b) => a.length - b.length).slice(0, c);
       return new Set(digs.flat().filter(i => items[i].kind !== k && wanted(s, items[i].kind) < 0)).size - 2 * s.tray.filter(i => items[i].kind === k).length + (wanted(s, k) >= 0 ? 50 : 0);
     };
-    const spec = specs.map(p => [cost(p), p]).sort((a, b) => a[0] - b[0])[Math.min(specs.length - 1, rand() * (n < 5 ? 1 : n < 15 ? 2 : 3) | 0)][1];
+    const spec = specs.map(p => [cost(p), p]).sort((a, b) => a[0] - b[0])[Math.min(specs.length - 1, rand() * (n < 1 ? 1 : wild) | 0)][1];
     specs = specs.filter(p => p !== spec); L.baskets.push(spec);
     return spec;
   });
@@ -103,6 +117,7 @@ function attempt(n, rand, limit) {
   }
   return L;
 }
-function makeLevel(n) {
-  for (let t = 0; ; t++) { const L = attempt(n, rng(n * 7919 + t * 104729 + 1), n < 5 ? 4 : t < 40 ? 5 : 6); if (L) return L; }
+const trySeed = (n, t) => attempt(n, rng(n * 7919 + t * 104729 + 1), n < 1 ? 3 : TRAY_SIZE - 1);
+function makeLevel(n) { // SEEDS (tools/pick-levels.js) guarda as fases que só passam com planejamento
+  for (let t = SEEDS[n] || 0; ; t++) { const L = trySeed(n, t); if (L) return L; }
 }
