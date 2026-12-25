@@ -83,8 +83,8 @@ function attempt(n, rand, limit) { // limit: máximo de espaços da bandeja que 
   const room = ROOMS[roomOf(n)], pick = a => a[rand() * a.length | 0];
   const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
   const big = 56 - Math.min(8, n * .4), wild = 1 + rand() * 2.2; // tamanho dos objetos e variação na ordem das caixas
-  const names = mix(room.kinds).slice(0, Math.min(11, 6 + (n / 2 | 0)));
-  let specs = Array.from({ length: Math.min(15, 6 + Math.round(n * .6)) }, (_, i) => [names[i % names.length], n < 1 ? 3 : 3 + (rand() * 3 | 0)]);
+  const names = mix(room.kinds).slice(0, Math.min(11, 7 + (n / 2 | 0)));
+  let specs = Array.from({ length: Math.min(16, n < 1 ? 7 : 9 + Math.round(n * .6)) }, (_, i) => [names[i % names.length], n < 1 ? 3 : 3 + (rand() * 3 | 0)]);
   const all = mix(specs.flatMap(([k, c]) => Array(c).fill(k)));
   const H = Math.min(375, 70 + all.length * 5.6), items = [];
   for (const kind of all) {
@@ -117,7 +117,7 @@ function attempt(n, rand, limit) { // limit: máximo de espaços da bandeja que 
   }
   return L;
 }
-const trySeed = (n, t) => attempt(n, rng(n * 7919 + t * 104729 + 1), n < 1 ? 3 : TRAY_SIZE - 1);
+const trySeed = (n, t) => attempt(n, rng(n * 7919 + t * 104729 + 1), n < 1 ? 4 : TRAY_SIZE - 1);
 function makeLevel(n) { // SEEDS (tools/pick-levels.js) guarda as fases que só passam com planejamento
   for (let t = SEEDS[n] || 0; ; t++) { const L = trySeed(n, t); if (L) return L; }
 }

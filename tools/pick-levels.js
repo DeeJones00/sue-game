@@ -1,32 +1,38 @@
-// Escolhe as fases e grava seeds.js. Para cada fase, simula 40 partidas de um jogador apressado,
-// que pega o que as caixas pedem ou, se não houver, qualquer coisa solta. Quanto mais ele perde, mais a fase exige planejar.
+// Escolhe as fases e grava seeds.js. Para cada fase, simula 40 partidas de um jogador atento: pega o que as caixas
+// pedem ou, se não houver, o que libera na hora algo pedido. Quanto mais ele perde, mais a fase exige planejar.
 // Uso: node tools/pick-levels.js
 const fs = require('fs'), root = require('path').join(__dirname, '..'), read = f => fs.readFileSync(`${root}/${f}`, 'utf8');
 const g = new Function(`const self = {}, SEEDS = [];${read('sprites.js')};const SPRITES = self.SPRITES;${read('art.js')};${read('core.js')};return { rng, trySeed, start, take, won, isFree, wanted, suggest }`)();
 const LEVELS = 150, TRIES = 120, GAMES = 40;
-const goal = n => n === 0 ? .15 : n === 1 ? .5 : n === 2 ? .7 : n < 5 ? .8 : .93; // quanto o apressado deve perder
+const goal = n => n === 0 ? .1 : n === 1 ? .3 : n === 2 ? .45 : n < 5 ? .6 : n < 15 ? .75 : .85; // quanto o jogador atento deve perder
 
-function careless(L, rand) {
+function plays(L, rand, attentive) {
   const s = g.start(L);
   while (!g.won(s)) {
-    const free = s.left.filter(i => g.isFree(L, s, i)), good = free.filter(i => g.wanted(s, L.items[i].kind) >= 0), from = good.length ? good : free;
+    const free = s.left.filter(i => g.isFree(L, s, i)), good = free.filter(i => g.wanted(s, L.items[i].kind) >= 0), open = !good.length && attentive ? free.filter(i => s.left.some(j => g.wanted(s, L.items[j].kind) >= 0 && L.covers[j].includes(i) && !L.covers[j].some(q => q !== i && s.left.includes(q)))) : [], from = good.length ? good : open.length ? open : free;
     if (!g.take(L, s, from[rand() * from.length | 0])) return false;
   }
   return true;
 }
-const seeds = [], report = [];
-for (let n = 0; n < LEVELS; n++) {
+function pick(n) {
   let best = null, solved = 0;
   for (let t = 0; t < TRIES; t++) {
     const L = g.trySeed(n, t); if (!L) continue; solved++;
-    const rand = g.rng(t + 1); let lost = 0; for (let k = 0; k < GAMES; k++) lost += !careless(L, rand);
+    const rand = g.rng(t + 1); let lost = 0; for (let k = 0; k < GAMES; k++) lost += !plays(L, rand, true);
     const off = Math.abs(lost / GAMES - goal(n)); if (!best || off < best.off) best = { off, t, lost: lost / GAMES, L };
     if (off < .04) break;
   }
   if (!best) throw new Error('fase sem solução: ' + n);
+  const hasty = g.rng(n + 7); let rash = 0; for (let k = 0; k < GAMES; k++) rash += !plays(best.L, hasty, false);
   const s = g.start(best.L); let max = 0; while (!g.won(s)) { g.take(best.L, s, g.suggest(best.L, s)); max = Math.max(max, s.tray.length); }
-  seeds.push(best.t); report.push([n + 1, best.L.items.length, best.L.baskets.length, best.L.covers.filter(c => c.length).length, max, Math.round(best.lost * 100), solved + '/' + (best.t + 1)]);
+  return [best.t, [n + 1, best.L.items.length, best.L.baskets.length, best.L.covers.filter(c => c.length).length, max, Math.round(best.lost * 100), Math.round(rash / GAMES * 100), solved]];
 }
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
+if (!isMainThread) { for (let n = workerData; n < LEVELS; n += 4) parentPort.postMessage([n, pick(n)]); return; }
+const all = [];
+Promise.all([0, 1, 2, 3].map(k => new Promise((ok, no) => new Worker(__filename, { workerData: k }).on('message', ([n, r]) => all[n] = r).on('error', no).on('exit', ok)))).then(() => {
+const seeds = all.map(a => a[0]), report = all.map(a => a[1]);
 fs.writeFileSync(root + '/seeds.js', '// Gerado por tools/pick-levels.js\nself.SEEDS = ' + JSON.stringify(seeds) + ';\n');
-console.log('fase objetos caixas cobertos bandeja apressado_perde%'); report.filter((_, i) => i < 12 || i % 15 === 0).forEach(r => console.log(r.join('\t')));
+console.log('fase objetos caixas cobertos bandeja atento_perde% apressado_perde%'); report.filter((_, i) => i < 12 || i % 15 === 0).forEach(r => console.log(r.join('\t')));
 const late = report.slice(5).map(r => r[5]); console.log('fases 6+: mínimo', Math.min(...late), 'média', Math.round(late.reduce((a, b) => a + b) / late.length));
+});

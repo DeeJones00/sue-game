@@ -1,30 +1,81 @@
-// A casa em corte: 4 andares com 2 cômodos e, embaixo, o quintal e a praia. Medidas em 400x1250.
-const HOUSE_H = 1250, WHERE = [0, 6, 2, 3, 4, 7, 1, 5]; // posição de cada um dos 8 cômodos internos
-const CELLS = ROOMS.map((_, i) => i < 8 ? { x: [32, 204][WHERE[i] % 2], y: 206 + (WHERE[i] >> 1) * 156, w: 164, h: 142 } : { x: 32, y: 892 + (i - 8) * 172, w: 336, h: 150 });
+// A casa em 3D: um mapa que se arrasta e aproxima com dois dedos. O desenho vem de house/ e as medidas de land.js.
+const Land = (() => {
+  const { frame: F, box: B, side, at, ax, ay } = LAND, layer = document.querySelector('#land'), view = document.querySelector('#map');
+  const cam = { x: 0, y: 0, z: 1 }; // ponto do mapa no centro da tela e aproximação
+  const minZ = () => Math.max(view.clientWidth / F.w, view.clientHeight / F.h), clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+  let run = 0;
+  const point = (x, y) => [at[0] + ax[0] * x + ay[0] * y, at[1] + ax[1] * x + ay[1] * y];
+  const spot = (i, x, y) => point(x, y).map((n, j) => n + LAND.rooms[i][j]);
 
-function houseSvg(state, level) { // state(i): 'ok' | 'now' | 'lock'
-  const O = '#5b3550', cloud = (x, y, s) => `<g transform="translate(${x},${y}) scale(${s})" fill="#fff"><circle cx="-22" r="15"/><circle r="22" cy="-6"/><circle cx="24" r="16"/><rect x="-36" y="-2" width="76" height="17" rx="8"/></g>`;
-  const bush = (x, y, s, c) => `<g transform="translate(${x},${y}) scale(${s})" stroke="#2f7a3c" stroke-width="2.5" fill="${c}"><circle cx="-18" cy="2" r="15"/><circle cx="18" cy="2" r="15"/><circle cy="-8" r="19"/><path d="M-6 -16q5 -6 12 -2" stroke="#c9f0a0" fill="none" stroke-width="3" stroke-linecap="round"/></g>`;
-  let tiles = '';
-  for (let r = 0; r < 7; r++) for (let k = 0; k < 12; k++) tiles += `<path d="M${k * 40 - 20 + r % 2 * 20} ${64 + r * 20}h40v10q-20 18 -40 0z" fill="${(r + k) % 3 ? '#4f93ee' : '#6aa8f7'}" stroke="#2b62b8" stroke-width="1.5"/>`;
-  const cells = CELLS.map((c, i) => {
-    const s = state(i), n = Math.max(0, Math.min(PER_ROOM, level - i * PER_ROOM)), cx = c.x + c.w / 2, by = c.y + c.h;
-    return `<g class="cell" data-i="${i}" role="button" aria-label="${ROOMS[i].name}"><svg x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" viewBox="0 0 ${c.w} ${c.h}"><image href="rooms/${i}-${{ ok: 'mini', now: 'mess', lock: 'lock' }[s]}.webp" width="${c.w}" height="${c.h}" preserveAspectRatio="xMidYMid slice"/></svg>
-      <rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="5" fill="none" stroke="${s === 'now' ? '#ffc93a' : O}" stroke-width="${s === 'now' ? 6 : 3.5}"/>
-      ${s === 'lock' ? `<g transform="translate(${cx},${c.y + c.h / 2 - 8})"><path d="M-11 -4V-13a11 11 0 0122 0V-4" fill="none" stroke="#3b4260" stroke-width="10"/><path d="M-11 -4V-13a11 11 0 0122 0V-4" fill="none" stroke="#dfe5f2" stroke-width="5"/><rect x="-19" y="-6" width="38" height="30" rx="7" fill="#ffc93a" stroke="#3b4260" stroke-width="3"/><circle cy="7" r="4.500" fill="#3b4260"/><rect x="-2" y="7" width="4" height="9" rx="2" fill="#3b4260"/></g>` : ''}
-      ${s === 'now' ? `<image href="sprites/gato-sentado.webp" x="${c.x + c.w - 56}" y="${by - 76}" width="52" height="66"/>` : ''}
-      <rect x="${cx - 62}" y="${by - 13}" width="124" height="25" rx="12" fill="${s === 'lock' ? '#8b93ab' : s === 'ok' ? '#35a853' : '#2478ee'}" stroke="${s === 'lock' ? '#4a5168' : s === 'ok' ? '#17632d' : '#123a91'}" stroke-width="2.5"/>
-      <text x="${cx}" y="${by + 4.500}" font-size="13.500" style="stroke:${s === 'lock' ? '#4a5168' : s === 'ok' ? '#17632d' : '#123a91'}">${ROOMS[i].name}${s === 'ok' ? ' ✓' : s === 'now' ? ` ${n}/${PER_ROOM}` : ''}</text></g>`;
-  }).join('');
-  return `<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#5fb4f8"/><stop offset=".6" stop-color="#c8eefe"/></linearGradient><clipPath id="roof"><path d="M200 34L396 196H4Z"/></clipPath></defs>
-    <rect y="-400" width="400" height="${HOUSE_H + 400}" fill="#5fb4f8"/><rect width="400" height="900" fill="url(#sky)"/>${cloud(64, 56, .9)}${cloud(345, 92, .7)}${cloud(20, 150, .5)}
-    <path d="M0 790Q100 760 200 790T400 780V${HOUSE_H}H0Z" fill="#7fce5a"/>${bush(8, 800, 1.2, '#5cb548')}${bush(394, 796, 1.3, '#6cc652')}
-    <rect x="286" y="46" width="38" height="90" fill="#d4725a" stroke="${O}" stroke-width="3.500"/><rect x="280" y="38" width="50" height="14" rx="3" fill="#f0a184" stroke="${O}" stroke-width="3.500"/>
-    <rect x="20" y="180" width="360" height="650" fill="#ffe9c7" stroke="${O}" stroke-width="4"/>
-    ${[0, 1, 2, 3].map(k => `<rect x="20" y="${348 + k * 156}" width="360" height="14" fill="#e0a06a" stroke="${O}" stroke-width="2.500"/>`).join('')}<rect x="194" y="200" width="12" height="620" fill="#f3cf9f" stroke="${O}" stroke-width="2"/>
-    <g clip-path="url(#roof)"><rect width="400" height="200" fill="#4f93ee"/>${tiles}</g><path d="M200 34L396 196H4Z" fill="none" stroke="${O}" stroke-width="5" stroke-linejoin="round"/><path d="M200 26L398 190" stroke="#ffe9c7" stroke-width="9" stroke-linecap="round"/><path d="M200 26L2 190" stroke="#fff6e4" stroke-width="9" stroke-linecap="round"/>
-    <circle cx="200" cy="128" r="31" fill="#fff6e4" stroke="${O}" stroke-width="3.500"/><circle cx="200" cy="128" r="23" fill="#ffd97a" stroke="${O}" stroke-width="2.500"/><path d="M200 105V151M177 128H223" stroke="#fff6e4" stroke-width="5"/>
-    <rect x="10" y="822" width="380" height="16" rx="4" fill="#b98a6a" stroke="${O}" stroke-width="3.500"/><path d="M170 838H230L250 892H150Z" fill="#f3dcb0" stroke="#c9a56c" stroke-width="2.500"/>
-    ${Array.from({ length: 14 }, (_, k) => k > 4 && k < 9 ? '' : `<path d="M${k * 30 - 6} 884V856l8 -9 8 9V884Z" fill="#fff" stroke="#8c9bb8" stroke-width="2"/>`).join('')}
-    <path d="M0 1052Q100 1040 200 1052T400 1050V${HOUSE_H}H0Z" fill="#ffdf9b"/>${bush(24, 1050, .8, '#5cb548')}${bush(378, 1052, .8, '#6cc652')}${cells}`;
-}
+  function place() {
+    const W = view.clientWidth, H = view.clientHeight;
+    cam.z = clamp(cam.z, minZ(), 1.5);
+    cam.x = clamp(cam.x, F.x + W / 2 / cam.z, F.x + F.w - W / 2 / cam.z);
+    cam.y = clamp(cam.y, F.y + H / 2 / cam.z, F.y + F.h - H / 2 / cam.z);
+    layer.style.transform = `translate(${W / 2 - (cam.x - F.x) * cam.z}px,${H / 2 - (cam.y - F.y) * cam.z}px) scale(${cam.z})`;
+    layer.style.setProperty('--k', 1 / cam.z);
+  }
+  function draw(state, text, home) { // state(i): 'ok' | 'now' | 'lock'; home: cômodo onde o gatinho está
+    const img = (src, x, y, w, h, cls = '') => `<img class="${cls}" alt="" draggable="false" src="${src}" style="left:${x - F.x}px;top:${y - F.y}px;width:${w}px;height:${h}px">`;
+    let html = '';
+    for (let i = 0; i < 4; i++) html += img(`house/land${i}.webp`, F.x + i % 2 * F.w / 2, F.y + (i >> 1) * F.h / 2, F.w / 2 + .5, F.h / 2 + .5);
+    for (const [n, i] of LAND.order.entries()) {
+      if (n === 3) html += img('house/hall.webp', ...LAND.hall);
+      const [x, y] = LAND.rooms[i];
+      html += img(`house/${i}-${{ ok: 'ok', now: 'mess', lock: 'lock' }[state(i)]}.webp`, x + B[0], y + B[1], B[2], B[3]);
+      if (i === home) { const [a, b] = spot(i, side * .4, side * .86); html += img('sprites/gato-sentado.webp', a - 42, b - 106, 84, 108, 'pet'); }
+    }
+    for (const [t, x, y, s] of LAND.trees) html += img(`house/tree${t}.webp`, x - 60 * s, y - 170 * s, 120 * s, 190 * s);
+    for (const i of LAND.rooms.keys()) { const [a, b] = spot(i, side / 2, side / 2); html += `<b class="tag ${state(i)}" data-i="${i}" style="left:${a - F.x}px;top:${b - F.y}px">${state(i) === 'lock' ? '<svg><use href="#i-lock"/></svg>' : ''}${text(i)}</b>`; }
+    layer.style.width = F.w + 'px'; layer.style.height = F.h + 'px'; layer.innerHTML = html; place();
+  }
+  function go(i, glide, low = 0) { // leva a câmera a um cômodo; low: quanto a ficha cobre embaixo
+    const [x, y] = spot(i, side / 2, side / 2), z = clamp(view.clientWidth / 640, minZ(), 1.5), to = { x, y: y - 40 + low / 2 / z, z }, from = { ...cam }, t0 = performance.now(), me = ++run;
+    if (!glide || matchMedia('(prefers-reduced-motion:reduce)').matches) { Object.assign(cam, to); return place(); }
+    (function frame(t) {
+      if (me !== run) return;
+      const p = clamp((t - t0) / 450, 0, 1), e = 1 - (1 - p) ** 3;
+      for (const k in to) cam[k] = from[k] + (to[k] - from[k]) * e;
+      place(); if (p < 1) requestAnimationFrame(frame);
+    })(t0);
+  }
+  function pet(sx, sy) { // tocou no gatinho?
+    const img = layer.querySelector('.pet'), r = img && img.getBoundingClientRect();
+    if (!r || sx < r.left || sx > r.right || sy < r.top || sy > r.bottom) return false;
+    Land.onpet(img); return true;
+  }
+  function find(sx, sy) { // cômodo sob um ponto da tela
+    const px = (sx - view.clientWidth / 2) / cam.z + cam.x - at[0], py = (sy - view.clientHeight / 2) / cam.z + cam.y - at[1], det = ax[0] * ay[1] - ay[0] * ax[1];
+    const x = (px * ay[1] - ay[0] * py) / det, y = (ax[0] * py - ax[1] * px) / det;
+    const inside = (x, y) => LAND.rooms.findIndex(([a, b]) => { const u = x - (a * ay[1] - ay[0] * b) / det, v = y - (ax[0] * b - ax[1] * a) / det; return u >= 0 && v >= 0 && u < side && v < side; });
+    const i = inside(x, y); if (i >= 0) return i;
+    const up = Math.max(-x, -y, 0); return up > 0 && up < 240 ? inside(x + up, y + up) : -1; // parede do fundo
+  }
+
+  const fingers = new Map(); let moved = 0, speed = [0, 0], last = 0;
+  view.addEventListener('pointerdown', e => { run++; view.setPointerCapture(e.pointerId); if (!fingers.size) moved = 0; fingers.set(e.pointerId, [e.clientX, e.clientY]); speed = [0, 0]; last = e.timeStamp; });
+  view.addEventListener('pointermove', e => {
+    const old = fingers.get(e.pointerId); if (!old) return;
+    const now = [e.clientX, e.clientY], dx = now[0] - old[0], dy = now[1] - old[1], other = [...fingers].find(([id]) => id !== e.pointerId);
+    moved += Math.hypot(dx, dy);
+    if (other) { // pinça: o ponto entre os dedos fica parado
+      const o = other[1], r = view.getBoundingClientRect(), mx = (now[0] + o[0]) / 2 - r.left - r.width / 2, my = (now[1] + o[1]) / 2 - r.top - r.height / 2, z0 = cam.z;
+      const z = clamp(z0 * Math.hypot(now[0] - o[0], now[1] - o[1]) / Math.max(1, Math.hypot(old[0] - o[0], old[1] - o[1])), minZ(), 1.5);
+      cam.x += (mx - dx / 2) / z0 - mx / z; cam.y += (my - dy / 2) / z0 - my / z; cam.z = z; moved += 20;
+    } else {
+      cam.x -= dx / cam.z; cam.y -= dy / cam.z;
+      const dt = Math.max(8, e.timeStamp - last); speed = [speed[0] * .5 + dx / dt * .5, speed[1] * .5 + dy / dt * .5]; last = e.timeStamp;
+    }
+    fingers.set(e.pointerId, now); place();
+  });
+  const lift = e => {
+    if (!fingers.delete(e.pointerId) || fingers.size) return;
+    if (e.type === 'pointerup' && moved < 10) { if (pet(e.clientX, e.clientY)) return; const r = view.getBoundingClientRect(), i = find(e.clientX - r.left, e.clientY - r.top); return Land.onroom(i); }
+    if (e.timeStamp - last > 80) return;
+    const me = ++run; let t0 = performance.now(); // solta com embalo
+    requestAnimationFrame(function frame(t) { if (me !== run) return; const dt = Math.min(40, Math.max(0, t - t0)); t0 = t; cam.x -= speed[0] * dt / cam.z; cam.y -= speed[1] * dt / cam.z; speed = speed.map(v => v * .94 ** (dt / 16)); place(); if (Math.hypot(...speed) > .02) requestAnimationFrame(frame); });
+  };
+  view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);
+  addEventListener('resize', () => { if (view.clientWidth) place(); });
+  return { draw, go, cam, spot, onroom() { }, onpet() { } };
+})();

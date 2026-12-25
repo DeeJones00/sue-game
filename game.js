@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const KEY = 'cantinho-2', V = 5; // V muda quando a criação das fases muda
+const KEY = 'cantinho-2', V = 6; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
@@ -27,6 +27,21 @@ const sfx = {
   full: () => { tone(659); tone(988, .08, .25); }, win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * .13, .4)),
 };
 
+// miados: tocar no gatinho, em qualquer tela
+const meows = [1, 2, 3].map(k => fetch(`sounds/miado-${k}.mp3`).then(r => r.arrayBuffer()).catch(() => null)), voices = [];
+let lastMeow = -1;
+async function meow(el) {
+  el?.animate([{ transform: 'none' }, { transform: 'scale(1.08,.9)' }, { transform: 'scale(.95,1.08)' }, { transform: 'none' }], 320);
+  unlock(); if (!save.sound || !ac) return;
+  const k = lastMeow = (lastMeow + 1 + (Math.random() * 2 | 0)) % meows.length;
+  try {
+    voices[k] = voices[k] || await ac.decodeAudioData((await meows[k]).slice(0));
+    const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = voices[k]; s.playbackRate.value = .94 + Math.random() * .12; g.gain.value = .8;
+    s.connect(g).connect(ac.destination); s.start(); meow.count = (meow.count || 0) + 1;
+  } catch { }
+}
+const onCat = (room, x, y) => { const c = LAND.cats[room]; return !!c && Math.hypot(c[0] - x, c[1] - y) < c[2]; }; // gatinho desenhado no cômodo arrumado (medidas 400x800)
+
 /* imagens */
 const loaded = {};
 const load = src => loaded[src] = loaded[src] || new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => { delete loaded[src]; ok(null); }; im.src = src; });
@@ -36,7 +51,7 @@ const fit = (id, s) => { const [w, h] = SPRITES[id], z = s / Math.max(w, h); ret
 
 /* tela inicial */
 const roomDone = r => save.level >= (r + 1) * PER_ROOM;
-function show(id) { for (const m of ['home', 'house', 'room', 'play']) $('#' + m).hidden = m !== id; closePanel(); $('#gear').hidden = id === 'house' || id === 'room'; }
+function show(id) { for (const m of ['home', 'house', 'play']) $('#' + m).hidden = m !== id; closePanel(); $('#gear').hidden = id === 'house'; }
 function home() {
   level = null; opening++; show('home');
   const r = roomOf(save.level);
@@ -44,45 +59,38 @@ function home() {
   $('#start').textContent = `Fase ${save.level + 1}`;
   $('#next b').textContent = ROOMS[r].name; $('#next i').style.setProperty('--p', save.level % PER_ROOM / PER_ROOM * 100 + '%');
 }
+$('#cat').onclick = e => meow(e.currentTarget);
+$('#panel img').onclick = e => meow(e.currentTarget);
+$('#home').addEventListener('click', e => { // o gatinho do cômodo ao fundo (imagem em cover, 50% 62%)
+  if (e.target.closest('button,#cat')) return;
+  const W = $('#hero').clientWidth, H = $('#hero').clientHeight, z = Math.max(W / 400, H / 800);
+  if (onCat(roomOf(save.level), (e.clientX - (W - 400 * z) * .5) / z, (e.clientY - (H - 800 * z) * .62) / z)) meow();
+});
+$('#panel').addEventListener('click', e => { if (e.target.closest('button,img') || !level || !won(st)) return; const q = spot(e); if (onCat(level.room, q.x, q.y)) meow(); });
 $('#start').onclick = () => open(save.level);
 $('#tour').onclick = () => house();
 
-/* a casa: rolar, tocar num cômodo para entrar e passar de um para o outro */
+/* a casa: arrastar, aproximar e tocar num cômodo para a câmera ir até ele */
 const roomState = i => roomDone(i) ? 'ok' : save.level >= i * PER_ROOM ? 'now' : 'lock';
 let inside = 0;
 function house(i = roomOf(save.level)) {
   level = null; opening++; show('house');
-  $('#plan').innerHTML = houseSvg(roomState, save.level);
-  $('#go button').textContent = `Jogar fase ${save.level + 1}`;
-  const c = CELLS[i], box = $('#scroll'); box.scrollTop = (c.y + c.h / 2) * box.clientWidth / 400 - box.clientHeight / 2 + 30;
+  Land.draw(roomState, k => ROOMS[k].name + { ok: ' ✓', now: ` ${save.level - k * PER_ROOM}/${PER_ROOM}`, lock: '' }[roomState(k)], roomOf(save.level));
+  visit(i, false);
 }
-function visit(i, from) { // from: 'zoom' ao entrar, 1 ou -1 ao passar para o lado
-  const s = roomState(i), n = s === 'now' ? save.level : i * PER_ROOM, ticket = ++opening;
-  inside = i; show('room'); $('#room').classList.toggle('lock', s === 'lock');
-  $('#view').innerHTML = `<image href="rooms/${i}${s === 'ok' ? '-ok' : ''}.webp" width="400" height="800"/>` + (s === 'ok' ? '' : (() => {
-    const L = makeLevel(n), left = save.mid && save.mid.n === n && save.mid.v === V ? save.mid.st.left : L.items.keys();
-    return [...left].map(k => { const o = L.items[k]; return `<g transform="translate(${o.x},${o.y - 60}) rotate(${o.r * 57.3})">${picture(o.id, o.w, o.h)}</g>`; }).join('');
-  })());
-  $('#room h2').textContent = ROOMS[i].name;
-  $('#room p').textContent = s === 'ok' ? 'Tudo arrumado ✓' : s === 'now' ? `${save.level % PER_ROOM} de ${PER_ROOM} fases` : `Arrume antes: ${ROOMS[i - 1].name}`;
-  const b = $('#room section button'), current = roomOf(save.level) === i; b.hidden = s === 'lock';
-  b.textContent = current ? `Jogar fase ${save.level + 1}` : 'Jogar de novo';
+function visit(i, glide = true) {
+  const s = roomState(i), current = roomOf(save.level) === i, b = $('#enter'); inside = i;
+  $('#card h2').textContent = ROOMS[i].name;
+  $('#card p').textContent = s === 'ok' ? 'Tudo arrumado ✓' : s === 'now' ? `${save.level - i * PER_ROOM} de ${PER_ROOM} fases` : `Trancado. Arrume antes: ${ROOMS[i - 1].name}`;
+  b.hidden = s === 'lock'; b.textContent = current ? `Jogar fase ${save.level + 1}` : 'Jogar de novo';
   b.onclick = () => open(current ? save.level : i * PER_ROOM + (Math.random() * PER_ROOM | 0));
-  $('#prev').hidden = i === 0; $('#succ').hidden = i === ROOMS.length - 1;
-  if (from === 'zoom') { // a câmera sai do cômodo na casa e chega à tela cheia
-    const q = zoomFrom, W = innerWidth, H = innerHeight;
-    $('#room').animate([{ transform: `translate(${q.x + q.width / 2 - W / 2}px,${q.y + q.height / 2 - H / 2}px) scale(${q.width / $('#room').clientWidth})`, opacity: .3 }, { transform: 'none', opacity: 1 }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)' });
-  } else if (from) $('#view').animate([{ transform: `translateX(${from * 100}%)` }, { transform: 'none' }], { duration: 260, easing: 'ease-out' });
+  $('#prev').disabled = i === 0; $('#succ').disabled = i === ROOMS.length - 1;
+  Land.go(i, glide, $('#card').offsetHeight);
 }
-let zoomFrom;
-$('#plan').onclick = e => { const c = e.target.closest('.cell'); if (!c) return; zoomFrom = c.querySelector('rect').getBoundingClientRect(); sfx.pop(); visit(+c.dataset.i, 'zoom'); };
-const step = d => { const i = inside + d; if (i >= 0 && i < ROOMS.length) { sfx.pop(); visit(i, d); } };
-$('#prev').onclick = () => step(-1); $('#succ').onclick = () => step(1);
-$('#out').onclick = () => house(inside); $('#leave').onclick = home; $('#go button').onclick = () => open(save.level);
-let swipeX = null;
-$('#view').addEventListener('pointerdown', e => { swipeX = e.clientX; });
-addEventListener('pointerup', e => { if (swipeX === null) return; const d = e.clientX - swipeX; swipeX = null; if (Math.abs(d) > 45) step(d < 0 ? 1 : -1); });
-addEventListener('pointercancel', () => { swipeX = null; });
+Land.onpet = meow;
+Land.onroom = i => { if (i >= 0) { sfx.pop(); visit(i); } };
+$('#prev').onclick = () => Land.onroom(inside - 1); $('#succ').onclick = () => Land.onroom(inside + 1);
+$('#leave').onclick = home;
 
 /* partida */
 const HELP = { undo: 3, hint: 3, fill: 1 }; // ajudas por fase
@@ -160,14 +168,14 @@ const changed = () => { save.mid = { v: V, n: level.n, st, uses }; persist(); };
 
 function tap(i) {
   if (!$('#panel').hidden) return;
-  const up = coversOf(level, st, i);
-  if (up.length) { wiggle(i); up.forEach(wiggle); sfx.no(); say('Tire primeiro o que está em cima'); return; }
+  const up = coversOf(level, st, i), isCat = level.items[i].kind === 'Gatinho'; if (isCat) meow();
+  if (up.length) { wiggle(i); up.forEach(wiggle); if (!isCat) sfx.no(); say('Tire primeiro o que está em cima'); return; }
   remember();
   const to = take(level, st, i);
   if (!to) { past.pop(); wiggle(i); sfx.no(); say('A bandeja está cheia! Pegue algo que as caixas pedem'); return; }
   changed(); node(i).remove(); say('');
   const bin = to.basket >= 0;
-  bin ? sfx.pop() : sfx.tray();
+  if (!isCat) bin ? sfx.pop() : sfx.tray();
   fly(i, bin ? BX(to.basket) : TX(to.tray), bin ? BY() - 20 : TY(), () => {
     drawHud(to.full ? to.basket : -1);
     if (to.full) { sfx.full(); sparkle(BX(to.basket), BY(), 10); }
@@ -186,11 +194,11 @@ function outline(i, color) { // desenha o contorno real do objeto por um instant
   g.innerHTML = `<g transform="translate(${o.x},${o.y}) rotate(${o.r * 57.3})" fill="none" stroke-linejoin="round"><path d="${d}" stroke="#fff" stroke-width="7"/><path d="${d}" stroke="${color}" stroke-width="4"/></g>`;
   $('#fx').append(g); g.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], 1100).onfinish = () => g.remove();
 }
+const spot = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
 svg.addEventListener('pointerdown', e => {
   if (!level || !$('#panel').hidden) return;
   const f = e.target.closest('[data-fill]'); if (f) return fill(+f.dataset.fill);
-  const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
-  const q = p.matrixTransform(svg.getScreenCTM().inverse()); if (q.y < TY() + 24) return;
+  const q = spot(e); if (q.y < TY() + 24) return;
   const i = hit(q); if (i !== null) tap(i);
 });
 
