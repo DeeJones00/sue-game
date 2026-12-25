@@ -4,7 +4,7 @@ const fs = require('fs'), path = require('path'), { chromium } = require('playwr
 const root = path.join(__dirname, '..'), rooms = require('./rooms.js'), cat = require('./cat.js'), land = require('./house-map.js'), models = require('./models.js');
 const { KINDS } = models, { ROOMS } = new Function(fs.readFileSync(root + '/art.js') + ';return {ROOMS}')();
 for (const r of ROOMS) for (const k of r.kinds) if (!KINDS[k]) throw Error('falta modelar: ' + k);
-const ids = models.shots(ROOMS.flatMap(r => r.kinds)).map(s => s.id), { W, HGT, DEFS } = rooms, PX = 3.5; // PX: pontos da imagem por medida do cenário
+const ids = models.shots(ROOMS.flatMap(r => r.kinds)).map(s => s.id), { W, HGT, X0, Y0, DEFS } = rooms, PX = 3.5; // PX: pontos da imagem por medida do cenário
 const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data.split(',')[1], 'base64'));
 (async () => {
   for (const d of ['sprites', 'cats', 'rooms', 'house']) fs.mkdirSync(path.join(root, d), { recursive: true });
@@ -59,13 +59,19 @@ const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data
   if (process.argv.includes('--sprites')) { await browser.close(); return console.log(ids.length, 'objetos'); }
   // objetos no cenário, do mesmo tamanho do jogo, já com a sombra deles; os pendurados entram por último
   const lay = (list, size = 1.12) => [...list].sort((a, b) => /-d.$/.test(a[0]) - /-d.$/.test(b[0]) || a[1] + a[2] - b[1] - b[2]).map(([id, x, y, z]) => { const m = made[id], k = size / PX, [a, b] = rooms.pt(x, y, z); if (!m) throw Error('objeto que não existe: ' + id); return `<image href="${m.src}" x="${a - m.at[0] * k}" y="${b - m.at[1] * k}" width="${m.w * k}" height="${m.h * k}"/>`; }).join('');
+  // na parte da frente do cômodo, o arrumado ganha um objeto em dois de cada três móveis
+  const more = (r, i) => { const kinds = ROOMS[i].kinds.filter(k => k !== 'Gatinho'); let n = 0; return r.places.top.filter(([x, y, z, w, d, own]) => own >= 0 && x + w / 2 + y + d / 2 > 700 && !r.ok.some(o => o[1] > x - 9 && o[1] < x + w + 9 && o[2] > y - 9 && o[2] < y + d + 9)).flatMap(([x, y, z, w, d, , wet], j) => {
+    if (j % 3 === 2 && !wet) return [];
+    for (let t = 0; t < 60; t++) { const k = wet ? 'Pato' : kinds[(n * 5 + t) % kinds.length], id = KINDS[k].filter(q => !/-[dw].$/.test(q))[j % 3], f = id && made[id].foot.map(v => v * 1.12); if (!f || f[3] - f[0] > w + 6 || f[4] - f[1] > d + 6) continue; n++; return [[id, x + w / 2 - (f[0] + f[3]) / 2, y + d / 2 - (f[1] + f[4]) / 2, z]]; }
+    return [];
+  }); };
   for (const [i, r] of rooms.entries()) for (const ok of [false, true]) {
-    const items = ok ? lay(r.ok) : '';
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${HGT}" width="${W * 2}" height="${HGT * 2}">${DEFS}${r.bg}${items}<radialGradient id="g" cx=".5" cy=".35" r=".8"><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#4a2060" stop-opacity=".22"/></radialGradient><rect width="${W}" height="${HGT}" fill="url(#g)"/></svg>`;
+    const items = ok ? lay([...r.ok, ...more(r, i)]) : '';
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${X0} ${Y0} ${W} ${HGT}" width="${W * 2}" height="${HGT * 2}">${DEFS}${r.bg}${items}<radialGradient id="g" cx=".5" cy=".35" r=".8"><stop offset=".5" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#4a2060" stop-opacity=".22"/></radialGradient><rect x="${X0}" y="${Y0}" width="${W}" height="${HGT}" fill="url(#g)"/></svg>`;
     write(`rooms/${i}${ok ? '-ok' : ''}.webp`, await page.evaluate(async ([s, w, h]) => { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s); await im.decode(); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(im, 0, 0); return c.toDataURL('image/webp', .84); }, [svg, W * 2, HGT * 2]));
   }
   // superfícies de cada cômodo, em 3D (explicadas em rooms.js)
-  fs.writeFileSync(root + '/spots.js', `// Gerado por tools/build-art.js: tamanho do cenário e superfícies de cada cômodo (ver places() em tools/rooms.js)\nconst SCENE = { w: ${W}, h: ${HGT}, y0: ${rooms.pt(0, 0)[1]} }, PLACES = [\n${Array.from(rooms, q => '  ' + JSON.stringify(q.places)).join(',\n')}\n];\n`);
+  fs.writeFileSync(root + '/spots.js', `// Gerado por tools/build-art.js: tamanho do cenário e superfícies de cada cômodo (ver places() em tools/rooms.js)\nconst SCENE = { w: ${W}, h: ${HGT}, y0: ${rooms.pt(0, 0)[1] - Y0} }, PLACES = [\n${Array.from(rooms, q => '  ' + JSON.stringify(q.places)).join(',\n')}\n];\n`);
   // casa em 3D: terreno em 4 partes e cada cômodo arrumado (ok), bagunçado (mess) e trancado (lock)
   const shot = (svg, vb, k, gray) => page.evaluate(async ([svg, [x, y, w, h], k, gray]) => { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${w * k}" height="${h * k}">${svg}</svg>`); await im.decode(); const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const X = c.getContext('2d'); if (gray) X.filter = 'grayscale(1) brightness(.72) contrast(.92)'; X.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/webp', .84); }, [DEFS + svg, vb, k, gray]);
   const F = land.FRAME, soil = land.base(), box = [-36, 160, 592, 660];
@@ -80,7 +86,7 @@ const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data
     for (const gray of [false, true]) write(`house/${i}-${gray ? 'lock' : 'mess'}.webp`, await shot(room.bg + dirt + lay(junk) + room.front, box, 1.5, gray));
   }
   const k = rooms.pt(0, 0);
-  fs.writeFileSync(root + '/land.js', '// Gerado por tools/build-art.js: medidas do mapa da casa\nconst LAND = ' + JSON.stringify({ frame: F, box, side: rooms.R, at: k, ax: rooms.pt(1, 0).map((n, j) => +(n - k[j]).toFixed(4)), ay: rooms.pt(0, 1).map((n, j) => +(n - k[j]).toFixed(4)), rooms: land.PLACES.map(([x, y]) => rooms.pt(x, y).map((n, j) => +(n - k[j]).toFixed(1))), trees: land.TREES, order: land.ORDER, hall: land.hallBox, cats: Array.from(rooms, q => q.ok.filter(o => /^gato/.test(o[0])).map(([, x, y, z, s = 56]) => { const [a, b] = rooms.pt(x, y, z); return [Math.round(a), Math.round(b - s * .4), Math.round(s * .6)]; })[0] || null) }) + ';\n');
+  fs.writeFileSync(root + '/land.js', '// Gerado por tools/build-art.js: medidas do mapa da casa\nconst LAND = ' + JSON.stringify({ frame: F, box, side: rooms.R, at: k, ax: rooms.pt(1, 0).map((n, j) => +(n - k[j]).toFixed(4)), ay: rooms.pt(0, 1).map((n, j) => +(n - k[j]).toFixed(4)), rooms: land.PLACES.map(([x, y]) => rooms.pt(x, y).map((n, j) => +(n - k[j]).toFixed(1))), trees: land.TREES, order: land.ORDER, hall: land.hallBox, cats: Array.from(rooms, q => q.ok.filter(o => /^gato/.test(o[0])).map(([, x, y, z, s = 56]) => { const [a, b] = rooms.pt(x, y, z); return [Math.round(a - X0), Math.round(b - Y0 - s * .4), Math.round(s * .6)]; })[0] || null) }) + ';\n');
   const put = (id, x, y, s, a) => `<image href="${drawn[id] || made[id].crop}" x="${x}" y="${y}" width="${s}" height="${s}" transform="rotate(${a} ${x + s / 2} ${y + s / 2})"/>`;
   for (const [n, s] of [['icon-192', 192], ['icon-512', 512], ['apple-touch-icon', 180]]) {
     await page.setViewportSize({ width: s, height: s });

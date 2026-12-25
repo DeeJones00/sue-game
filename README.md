@@ -8,7 +8,7 @@ Sem anúncios, sem cronômetro, e funciona sem internet. O progresso fica salvo 
 - `spots.js`: superfícies 3D de cada cômodo onde os objetos se apoiam ou se penduram (gerado)
 - `house.js`: mapa da casa em 3D (arrastar, aproximar, tocar); imagens em `house/` e medidas em `land.js`, geradas por `tools/house-map.js`
 - `sounds/`: miados sintetizados por `tools/meow.py`
-- `game.js`: telas, toques e animações
+- `game.js`: telas, câmera do cômodo (arrastar e aproximar), toques e animações
 - `sw.js`: funcionamento sem internet (aumente a versão em `CACHE` a cada mudança publicada)
 - `tools/rooms.js`: cenários; `tools/models/`: objetos em 3D, um arquivo por cômodo; `tools/render3d.js`: fotografa os objetos com a câmera e a luz dos móveis
 - `tools/preview.js`: folha para conferir os objetos

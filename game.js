@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const KEY = 'cantinho-2', V = 10; // V muda quando a criação das fases muda
+const KEY = 'cantinho-2', V = 11; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
@@ -95,13 +95,18 @@ $('#leave').onclick = home;
 /* partida */
 const HELP = { undo: 3, hint: 3, fill: 1 }; // ajudas por fase
 let level = null, st, past, uses, msgTimer, opening = 0;
-const svg = $('#stage');
-// O cenário (SCENE) fica preso embaixo; hudY é o topo das caixas e hs o tamanho delas (desenhadas para 360 de largura)
+const svg = $('#stage'), scene = $('#scene'); // caixas, bandeja e efeitos (fixos) / cômodo (anda com a câmera)
+// Com a câmera toda afastada (cam.z = 1) as duas telas usam as mesmas medidas, o quadro FRAME, preso embaixo no cenário.
+// hudY é o topo das caixas e hs o tamanho delas (desenhadas para 360 de largura)
+const cam = { x: 0, y: 0, z: 1 }, NEAR = 1.4, SHARP = 1.5; let FRAME = null, gliding = 0;
 let hudY = 0, hs = 1;
 const MID = SCENE.w / 2, BX = k => MID + (k - 1) * 116 * hs, TX = i => MID + (i - 3) * 48 * hs, BY = () => hudY + 58 * hs, TY = () => hudY + 127 * hs;
 function layout() {
   const w = svg.clientWidth, h = svg.clientHeight; if (!w) return;
-  let W = 480, H = W * h / w; if (H < 920) { H = Math.min(920, SCENE.w * h / w); W = H * w / h; } if (H > SCENE.h) { H = SCENE.h; W = H * w / h; }
+  let W = 672, H = W * h / w; if (H < 1290) { H = Math.min(1290, SCENE.w * h / w); W = H * w / h; } if (H > SCENE.h) { H = SCENE.h; W = H * w / h; }
+  FRAME = { x: MID - W / 2, y: SCENE.h - H, w: W, h: H, k: w / W };
+  scene.setAttribute('viewBox', `0 0 ${SCENE.w} ${SCENE.h}`); scene.style.width = SCENE.w * FRAME.k * SHARP + 'px'; scene.style.height = SCENE.h * FRAME.k * SHARP + 'px';
+  place();
   svg.setAttribute('viewBox', `${MID - W / 2} ${SCENE.h - H} ${W} ${H}`);
   hudY = SCENE.h - H + $('#top').offsetHeight * H / h;
   hs = Math.min(W / 370, (TOP - hudY) / 151); // as caixas nunca cobrem a área dos objetos
@@ -109,6 +114,19 @@ function layout() {
   if (level && !won(st)) drawHud();
 }
 addEventListener('resize', layout);
+function place() { // a câmera nunca sai do quadro
+  const F = FRAME; cam.z = Math.min(2.2, Math.max(1, cam.z)); const w = F.w / cam.z / 2, h = F.h / cam.z / 2;
+  cam.x = Math.min(F.x + F.w - w, Math.max(F.x + w, cam.x)); cam.y = Math.min(F.y + F.h - h, Math.max(F.y + h, cam.y));
+  const k = F.k * cam.z; $('#room').style.transform = `translate(${(w - cam.x) * k}px,${(h - cam.y) * k}px) scale(${cam.z / SHARP})`;
+}
+function glide(x, y, z, ms = 500) { // leva a câmera até um ponto
+  const a = { ...cam }, t0 = performance.now(), run = ++gliding;
+  const step = t => { if (run !== gliding) return; const q = Math.min(1, Math.max(0, (t - t0) / ms)), e = q * q * (3 - 2 * q); cam.x = a.x + (x - a.x) * e; cam.y = a.y + (y - a.y) * e; cam.z = a.z + (z - a.z) * e; place(); if (q < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+const toHud = (x, y) => [MID + (x - cam.x) * cam.z, FRAME.y + FRAME.h / 2 + (y - cam.y) * cam.z]; // do cômodo para a tela fixa
+const roof = () => (TY() + 24 * hs - FRAME.y) / FRAME.h; // parte da tela coberta pelas caixas
+const home0 = () => [MID, (TOP + SCENE.h) / 2 - roof() * FRAME.h / NEAR / 2]; // posição inicial: meio do cômodo, na parte livre da tela
 function say(t, ms = 2600) { clearTimeout(msgTimer); $('#msg').textContent = t; if (t) msgTimer = setTimeout(() => $('#msg').textContent = '', ms); }
 
 const DEFS = `<defs><linearGradient id="gb" x2="0" y2="1"><stop stop-color="#6eb4fb"/><stop offset="1" stop-color="#4589ee"/></linearGradient><linearGradient id="gr" x2="0" y2="1"><stop stop-color="#3f9bff"/><stop offset="1" stop-color="#1b6cf0"/></linearGradient><linearGradient id="gy" x2="0" y2="1"><stop stop-color="#ffdc4f"/><stop offset="1" stop-color="#ffa514"/></linearGradient></defs>`;
@@ -122,9 +140,12 @@ async function open(n, fresh) {
   if (!fresh && save.mid && save.mid.n === n && save.mid.v === V) ({ st, uses } = JSON.parse(JSON.stringify(save.mid)));
   show('play');
   $('#title').textContent = `Fase ${n + 1}`;
-  svg.innerHTML = `${DEFS}<image href="rooms/${L.room}.webp" width="${SCENE.w}" height="${SCENE.h}"/><g id="pile"></g><g id="hud"></g><g id="fx"></g>`;
-  drawPile(); layout();
-  say(n === 0 ? 'Toque nos objetos que as caixas pedem' : n === 1 ? 'Tire antes o que está em cima' : '', 5000);
+  scene.innerHTML = `<image href="rooms/${L.room}.webp" width="${SCENE.w}" height="${SCENE.h}"/><g id="pile"></g><g id="marks"></g>`;
+  svg.innerHTML = `${DEFS}<g id="hud"></g><g id="fx"></g>`;
+  gliding++; cam.z = 1; drawPile(); layout();
+  const intro = gliding; setTimeout(() => { if (intro === gliding && ticket === opening) glide(...home0(), NEAR, 900); }, 900); // mostra o cômodo todo e se aproxima
+  say(n === 0 ? 'Toque nos objetos que as caixas pedem' : !save.walk ? 'Arraste para andar pelo cômodo. Com dois dedos, veja tudo' : '', 5000);
+  if (n && !save.walk) { save.walk = true; persist(); } // a explicação de arrastar aparece uma vez só
   check();
 }
 function inCell(o, i) { // dentro de um vão de estante: a prancha de cima e a divisória escondem o fundo do objeto
@@ -164,9 +185,9 @@ function sparkle(x, y, n = 8) {
   }
 }
 function fly(i, x, y, then) {
-  const o = level.items[i], g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), current = level;
+  const o = level.items[i], g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), current = level, [X, Y] = toHud(o.x, o.y), z = cam.z;
   g.innerHTML = picture(o.id, o.w, o.h); $('#fx').append(g);
-  g.animate([{ transform: `translate(${o.x}px,${o.y}px) rotate(${o.r}rad) scale(1)` }, { transform: `translate(${o.x + (x - o.x) * .3}px,${o.y + (y - o.y) * .3 - 20}px) rotate(0rad) scale(1.25)`, offset: .35 }, { transform: `translate(${x}px,${y}px) rotate(0rad) scale(.55)` }], { duration: 340, easing: 'ease-in-out' })
+  g.animate([{ transform: `translate(${X}px,${Y}px) scale(${z})` }, { transform: `translate(${X + (x - X) * .3}px,${Y + (y - Y) * .3 - 20}px) scale(${z * 1.2})`, offset: .35 }, { transform: `translate(${x}px,${y}px) scale(.75)` }], { duration: 340, easing: 'ease-in-out' })
     .onfinish = () => { g.remove(); if (level === current && $('#panel').hidden) then(); };
 }
 const remember = () => past.push({ st: clone(st), fill: uses.fill });
@@ -191,22 +212,47 @@ function tap(i) {
 const topAt = (x, y) => { for (let k = st.left.length - 1; k >= 0; k--) if (touches(level.items[st.left[k]], x, y)) return st.left[k]; return null; };
 function hit(p) { // objeto mais de cima sob o dedo; se cair num vão, vale o que estiver encostado
   const i = topAt(p.x, p.y); if (i !== null) return i;
-  for (const d of [4, 8, 12]) for (let k = 0; k < 8; k++) { const j = topAt(p.x + Math.cos(k * .785) * d, p.y + Math.sin(k * .785) * d); if (j !== null) return j; }
+  for (const d of [5, 10, 16]) for (let k = 0; k < 8; k++) { const j = topAt(p.x + Math.cos(k * .785) * d / cam.z, p.y + Math.sin(k * .785) * d / cam.z); if (j !== null) return j; }
   return null;
 }
 function outline(i, color) { // desenha o contorno real do objeto por um instante
   const o = level.items[i], [w, h, loops] = SPRITES[o.id], g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   const d = loops.map(p => { let t = ''; for (let k = 0; k < p.length; k += 2) t += (k ? 'L' : 'M') + ((p[k] / w - .5) * o.w).toFixed(1) + ' ' + ((p[k + 1] / h - .5) * o.h).toFixed(1); return t + 'Z'; }).join('');
   g.innerHTML = `<g transform="translate(${o.x},${o.y}) rotate(${o.r * 57.3})" fill="none" stroke-linejoin="round"><path d="${d}" stroke="#fff" stroke-width="7"/><path d="${d}" stroke="${color}" stroke-width="4"/></g>`;
-  $('#fx').append(g); g.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], 1100).onfinish = () => g.remove();
+  $('#marks').append(g); g.animate([{ opacity: 1 }, { opacity: 1, offset: .7 }, { opacity: 0 }], 1100).onfinish = () => g.remove();
 }
-const spot = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+const spot = e => { const b = svg.getBoundingClientRect(), k = FRAME.k * cam.z; return { x: cam.x + (e.clientX - b.left - b.width / 2) / k, y: cam.y + (e.clientY - b.top - b.height / 2) / k }; };
+const onScreen = (x, y) => { const b = svg.getBoundingClientRect(), k = FRAME.k * cam.z; return [b.left + b.width / 2 + (x - cam.x) * k, b.top + b.height / 2 + (y - cam.y) * k]; }; // o inverso de spot
+// um dedo: tocar pega, arrastar anda pelo cômodo; dois dedos: aproximar e afastar
+const fingers = new Map(); let moved = 0, speed = [0, 0], last = 0;
 svg.addEventListener('pointerdown', e => {
   if (!level || !$('#panel').hidden) return;
   const f = e.target.closest('[data-fill]'); if (f) return fill(+f.dataset.fill);
-  const q = spot(e); if (q.y < TY() + 24 * hs) return;
-  const i = hit(q); if (i !== null) tap(i);
+  if (!fingers.size) { if (e.clientY - svg.getBoundingClientRect().top < roof() * svg.clientHeight) return; moved = 0; }
+  gliding++; svg.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); if (fingers.size > 1) moved = 99; speed = [0, 0]; last = e.timeStamp;
 });
+svg.addEventListener('pointermove', e => {
+  const old = fingers.get(e.pointerId); if (!old) return;
+  const now = [e.clientX, e.clientY], dx = now[0] - old[0], dy = now[1] - old[1], other = [...fingers].find(([id]) => id !== e.pointerId), k = FRAME.k * cam.z;
+  moved = Math.max(moved, Math.hypot(dx, dy)); if (moved < 9) return; // treme um pouco, ainda é toque
+  fingers.set(e.pointerId, now);
+  if (other) { // o ponto do cômodo entre os dedos continua entre os dedos
+    const o = other[1], m = { clientX: (old[0] + o[0]) / 2, clientY: (old[1] + o[1]) / 2 }, p = spot(m), z = cam.z;
+    cam.z = Math.min(2.2, Math.max(1, z * Math.hypot(now[0] - o[0], now[1] - o[1]) / Math.max(20, Math.hypot(old[0] - o[0], old[1] - o[1]))));
+    const q = spot({ clientX: (now[0] + o[0]) / 2, clientY: (now[1] + o[1]) / 2 }); cam.x += p.x - q.x; cam.y += p.y - q.y;
+  } else { const ms = Math.max(4, e.timeStamp - last); cam.x -= dx / k; cam.y -= dy / k; speed = [speed[0] * .5 - dx / k / ms * .5, speed[1] * .5 - dy / k / ms * .5]; }
+  last = e.timeStamp; place();
+});
+function lift(e) {
+  if (!fingers.delete(e.pointerId) || fingers.size) return;
+  if (e.type === 'pointerup' && moved < 9) { if (!level || !$('#panel').hidden) return; const i = hit(spot(e)); if (i !== null) tap(i); return; }
+  if (e.timeStamp - last < 60 && Math.hypot(...speed) > .15) glide(cam.x + speed[0] * 160, cam.y + speed[1] * 160, cam.z, 320); // desliza mais um pouco
+}
+svg.addEventListener('pointerup', lift); svg.addEventListener('pointercancel', lift);
+function reveal(i) { // traz o objeto para a parte livre da tela
+  const o = level.items[i], [, y] = toHud(o.x, o.y), [x] = toHud(o.x, 0), m = 50;
+  if (x < FRAME.x + m || x > FRAME.x + FRAME.w - m || y < FRAME.y + roof() * FRAME.h + m || y > FRAME.y + FRAME.h - m * 2) glide(o.x, o.y - roof() * FRAME.h / cam.z / 2, cam.z, 350);
+}
 
 /* janelas */
 function panel(title, text, buttons, low, cat) {
@@ -225,10 +271,10 @@ function check() {
   if (!$('#panel').hidden) return;
   const n = level.n;
   if (won(st)) {
-    const first = n === save.level; if (first) { save.level++; save.mid = null; } persist(); sfx.win();
+    const first = n === save.level; if (first) { save.level++; save.mid = null; } persist(); sfx.win(); glide(MID, SCENE.h, 1, 700);
     $('#hud').innerHTML = '';
     $('#pile').innerHTML = `<image href="rooms/${level.room}-ok.webp" width="${SCENE.w}" height="${SCENE.h}"/>`; $('#pile').animate([{ opacity: 0 }, { opacity: 1 }], 600);
-    for (let i = 0; i < 7; i++) sparkle(70 + Math.random() * 380, 340 + Math.random() * 420, 10);
+    for (let i = 0; i < 7; i++) sparkle(100 + Math.random() * 530, 480 + Math.random() * 580, 10);
     const end = first && save.level % PER_ROOM === 0, all = end && save.level === ROOMS.length * PER_ROOM;
     panel(all ? 'Casa arrumada!' : end ? 'Cômodo arrumado!' : 'Muito bem!', all ? 'Todos os cômodos estão em ordem. Agora vêm novas bagunças!' : end && save.level < ROOMS.length * PER_ROOM ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [['Próxima fase', () => open(n + 1), true], ['Ver a casa', () => house()]], true, 'gato-feliz');
   } else if (stuck(level, st)) {
@@ -243,7 +289,7 @@ function undo(k = 1) {
 $('#undo').onclick = () => undo();
 $('#hint').onclick = () => {
   const i = suggest(level, st); if (i === undefined || i === null || !uses.hint) return;
-  uses.hint--; changed(); drawHud(); outline(i, '#ffb400'); wiggle(i); sfx.pop();
+  uses.hint--; changed(); drawHud(); reveal(i); outline(i, '#ffb400'); wiggle(i); sfx.pop();
 };
 function fill(k) {
   const b = st.baskets[k]; if (!b || !uses.fill) return;

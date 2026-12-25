@@ -80,7 +80,7 @@ function overlaps(low, high) { // qualquer sobreposição visível bloqueia (1,5
 }
 
 const WET = ['Pato', 'Esponja', 'Sabonete', 'Balde']; // o que pode ficar na água
-const TOP = 350; // acima disso ficam as caixas
+const TOP = 490; // acima disso ficam as caixas
 const iso = (x, y, z) => [SCENE.w / 2 + (x - y) * .866, SCENE.y0 + (x + y) * .5 - z]; // do cômodo em 3D para a tela
 // Caixas em 3D: [x0, y0, z0, x1, y1, z1]
 const hits = (a, b, g) => a[0] < b[3] - g && b[0] < a[3] - g && a[1] < b[4] - g && b[1] < a[4] - g && a[2] < b[5] - .5 && b[2] < a[5] - .5;
@@ -96,7 +96,7 @@ function scatter(all, room, size, rand, mix) {
     const [w, h, , [sw, sh], [ax, ay], [x0, y0, z0, x1, y1, z1]] = SPRITES[id], [sx, sy] = iso(X, Y, Z), k = size / PX;
     const o = { kind, id, x: sx + (w / 2 - ax) * k, y: sy + (h / 2 - ay) * k, r: 0, w: w * k, h: h * k, box: [X + x0 * size, Y + y0 * size, Z + z0 * size, X + x1 * size, Y + y1 * size, Z + z1 * size], at: [X, Y, Z], own };
     const L = o.x - sw * k / 2, R = o.x + sw * k / 2, T = o.y - sh * k / 2, B = o.y + sh * k / 2;
-    if (L < 24 || R > SCENE.w - 24 || T < TOP + 8 || B > SCENE.h - 14 || (B > SCENE.h - 112 && (L < 104 || R > SCENE.w - 104))) return null; // caixas, botões e bordas da tela
+    if (L < 36 || R > SCENE.w - 36 || T < TOP + 8 || B > SCENE.h - 16 || (B > SCENE.h - 160 && (L < 150 || R > SCENE.w - 150))) return null; // caixas, botões e bordas da tela
     const pts = [[o.x, T + 5], [L + 6, o.y], [R - 6, o.y], [o.x, o.y], [o.x, B - 5]];
     for (let i = 0; i < solids.length; i++) if (i !== own) { const [b, H] = solids[i]; if (hits(o.box, b, 3) || (!behind(b, o.box) && pts.some(p => inHull(H, ...p)))) return null; } // dentro ou atrás de um móvel
     return o;
@@ -147,8 +147,8 @@ function attempt(n, rand, limit) { // limit: máximo de espaços da bandeja que 
   const room = ROOMS[roomOf(n)];
   const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
   const size = 1.12, wild = 1.3 + rand() * 2.8; // tamanho dos objetos e variação na ordem das caixas
-  const names = mix(room.kinds).slice(0, Math.min(12, 7 + (n / 2 | 0)));
-  let specs = Array.from({ length: Math.min(16, n < 1 ? 7 : 9 + Math.round(n * .6)) }, (_, i) => [names[i % names.length], n < 1 ? 3 : 3 + (rand() * 3 | 0)]);
+  const names = mix(room.kinds).slice(0, Math.min(16, 8 + (n / 2 | 0)));
+  let specs = Array.from({ length: Math.min(32, n < 1 ? 11 : 16 + Math.round(n * 1.3)) }, (_, i) => [names[i % names.length], n < 1 ? 3 : 3 + (rand() * 3 | 0)]);
   const all = mix(specs.flatMap(([k, c]) => Array(c).fill(k)));
   const items = scatter(all, roomOf(n), size, rand, mix); if (!items) return null;
   const L = { n, room: roomOf(n), items, baskets: [], covers: items.map((a, i) => items.map((_, j) => j).filter(j => j > i && overlaps(a, items[j]))) };
