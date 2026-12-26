@@ -1,14 +1,19 @@
-// A casa em 3D: um mapa que se arrasta e aproxima com dois dedos. O desenho vem de house/ e as medidas de land.js.
+// A casa e a cidade em 3D: um mapa que se arrasta e aproxima com dois dedos. O desenho vem de house/ e as medidas de land.js.
 const Land = (() => {
-  const { frame: F, box: B, side, at, ax, ay } = LAND, layer = document.querySelector('#land'), tags = document.querySelector('#tags'), view = document.querySelector('#map');
+  const { box: B, side, at, ax, ay, maps } = LAND, layer = document.querySelector('#land'), tags = document.querySelector('#tags'), view = document.querySelector('#map');
   const S = Math.min(1, 1.5 / devicePixelRatio), MAX = 2; // S: tamanho em que o mapa é montado (o mesmo das imagens, para não gastar memória à toa)
   const cam = { x: 0, y: 0, z: 1 }; // ponto do mapa no centro da tela e aproximação
   const minZ = () => Math.max(view.clientWidth / F.w, view.clientHeight / F.h), clamp = (n, a, b) => Math.min(b, Math.max(a, n));
-  let run = 0;
+  let run = 0, map, F, first, mids, edge; // mapa aberto, o quadro dele, o número do primeiro lugar
   const point = (x, y) => [at[0] + ax[0] * x + ay[0] * y, at[1] + ax[1] * x + ay[1] * y];
-  const spot = (i, x, y) => point(x, y).map((n, j) => n + LAND.rooms[i][j]);
-  const mids = LAND.rooms.map((_, i) => spot(i, side / 2, side / 2)), X = mids.map(p => p[0]), Y = mids.map(p => p[1]);
-  const edge = { l: Math.min(...X) - 300, r: Math.max(...X) + 300, t: Math.min(...Y) - 600, b: Math.max(...Y) + 200 }; // o centro da tela nunca se perde longe da casa
+  const spot = (i, x, y) => point(x, y).map((n, j) => n + map.rooms[i - first][j]);
+  const mapOf = i => maps.findLast(m => i >= m.first);
+  function pick(m) {
+    map = m; F = m.frame; first = m.first; mids = m.rooms.map((_, i) => spot(first + i, side / 2, side / 2));
+    const X = mids.map(p => p[0]), Y = mids.map(p => p[1]);
+    edge = { l: Math.min(...X) - 300, r: Math.max(...X) + 300, t: Math.min(...Y) - 600, b: Math.max(...Y) + 200 }; // o centro da tela nunca se perde longe dos lugares
+  }
+  pick(maps[0]);
   let low = 0; // altura da ficha, que cobre a parte de baixo
 
   function place() {
@@ -21,23 +26,23 @@ const Land = (() => {
     const k = clamp(.5 + cam.z, .66, 1); // de longe, os nomes encolhem um pouco para não se cobrirem
     for (const t of tags.children) { const [a, b] = spot(+t.dataset.i, side * .76, side * .76); t.style.transform = `translate(${W / 2 + (a - cam.x) * cam.z}px,${H / 2 + (b - cam.y) * cam.z}px) translate(-50%,-50%) scale(${k})`; }
   }
-  function draw(state, text, home) { // state(i): 'ok' | 'now' | 'lock'; home: cômodo onde o gatinho está
+  function draw(m, state, text, home) { // m: mapa; state(i): 'ok' | 'now' | 'lock'; home: cômodo onde o gatinho está
     const img = (src, x, y, w, h, cls = '') => `<img class="${cls}" alt="" draggable="false" src="${src}" style="left:${(x - F.x) * S}px;top:${(y - F.y) * S}px;width:${w * S}px;height:${h * S}px">`;
-    const [my, mh] = LAND.mid; let html = img('house/land4.webp', F.x, F.y, F.w, my - F.y + 1) + img('house/land5.webp', F.x, my + mh - 1, F.w, F.y + F.h - my - mh + 1), names = '';
-    for (let i = 0; i < 4; i++) html += img(`house/land${i}.webp`, F.x + i % 2 * F.w / 2, my + (i >> 1) * mh / 2, F.w / 2 + 1, mh / 2 + 1);
-    for (const i of LAND.order) { // -1: o corredor
-      if (i < 0) { html += img('house/hall.webp', ...LAND.hall); continue; }
-      const [x, y] = LAND.rooms[i];
-      html += img(`house/${i}-${{ ok: 'ok', now: 'mess', lock: 'lock' }[state(i)]}.webp`, x + B[0], y + B[1], B[2], B[3]);
+    pick(m); const dir = m.dir, [my, mh] = m.mid; let html = img(`${dir}/land4.webp`, F.x, F.y, F.w, my - F.y + 1) + img(`${dir}/land5.webp`, F.x, my + mh - 1, F.w, F.y + F.h - my - mh + 1), names = '';
+    for (let i = 0; i < 4; i++) html += img(`${dir}/land${i}.webp`, F.x + i % 2 * F.w / 2, my + (i >> 1) * mh / 2, F.w / 2 + 1, mh / 2 + 1);
+    for (const n of m.order) { // -1: o corredor
+      if (n < 0) { html += img('house/hall.webp', ...m.hall); continue; }
+      const [x, y] = m.rooms[n], i = first + n;
+      html += img(`${dir}/${i}-${{ ok: 'ok', now: 'mess', lock: 'lock' }[state(i)]}.webp`, x + B[0], y + B[1], B[2], B[3]);
       if (i === home) { const [a, b] = spot(i, side * .4, side * .86); html += img('sprites/gato-0-l.webp', a - 42, b - 84, 84, 108, 'pet'); }
     }
-    for (const [t, x, y, s] of LAND.trees) html += img(`house/tree${t}.webp`, x - 60 * s, y - 170 * s, 120 * s, 190 * s);
-    for (const i of LAND.rooms.keys()) names += `<b class="tag ${state(i)}" data-i="${i}">${state(i) === 'lock' ? '<svg><use href="#i-lock"/></svg>' : ''}${text(i)}</b>`;
+    for (const [t, x, y, s] of m.trees) html += img(`house/tree${t}.webp`, x - 60 * s, y - 170 * s, 120 * s, 190 * s);
+    for (let i = first; i < first + m.rooms.length; i++) names += `<b class="tag ${state(i)}" data-i="${i}">${state(i) === 'lock' ? '<svg><use href="#i-lock"/></svg>' : ''}${text(i)}</b>`;
     layer.style.width = F.w * S + 'px'; layer.style.height = F.h * S + 'px'; layer.innerHTML = html; tags.innerHTML = names; place();
   }
   function go(i, glide, card = 0) { // leva a câmera a um cômodo, sem desfazer a aproximação escolhida
     const near = clamp(view.clientWidth / 640, minZ(), MAX), z = glide ? clamp(cam.z, near, near * 2) : near; low = card;
-    fly({ x: mids[i][0], y: mids[i][1] - 40 + low / 2 / z, z }, glide);
+    const [x, y] = mids[i - first]; fly({ x, y: y - 40 + low / 2 / z, z }, glide);
   }
   function zoom(k) { // botões + e −: em torno do meio da parte livre da tela
     const z = clamp(goal * k, minZ(), MAX), up = low / 2; fly({ x: cam.x, y: cam.y - up / cam.z + up / z, z }, true, 260);
@@ -61,9 +66,10 @@ const Land = (() => {
   function find(sx, sy) { // cômodo sob um ponto da tela
     const px = (sx - view.clientWidth / 2) / cam.z + cam.x - at[0], py = (sy - view.clientHeight / 2) / cam.z + cam.y - at[1], det = ax[0] * ay[1] - ay[0] * ax[1];
     const x = (px * ay[1] - ay[0] * py) / det, y = (ax[0] * py - ax[1] * px) / det;
-    const inside = (x, y) => LAND.rooms.findIndex(([a, b]) => { const u = x - (a * ay[1] - ay[0] * b) / det, v = y - (ax[0] * b - ax[1] * a) / det; return u >= 0 && v >= 0 && u < side && v < side; });
-    const i = inside(x, y); if (i >= 0) return i;
-    const up = Math.max(-x, -y, 0); return up > 0 && up < 240 ? inside(x + up, y + up) : -1; // parede do fundo
+    const inside = (x, y) => map.rooms.findIndex(([a, b]) => { const u = x - (a * ay[1] - ay[0] * b) / det, v = y - (ax[0] * b - ax[1] * a) / det; return u >= 0 && v >= 0 && u < side && v < side; });
+    const i = inside(x, y); if (i >= 0) return first + i;
+    for (let up = 40; up <= 240; up += 40) { const j = inside(x + up, y + up); if (j >= 0) return first + j; } // parede do fundo
+    return -1;
   }
 
   const fingers = new Map(); let moved = 0, speed = [0, 0], last = 0;
@@ -91,5 +97,5 @@ const Land = (() => {
   };
   view.addEventListener('pointerup', lift); view.addEventListener('pointercancel', lift);
   addEventListener('resize', () => { if (view.clientWidth) place(); });
-  return { draw, go, zoom, cam, spot, onroom() { }, onpet() { } };
+  return { draw, mapOf, maps, go, zoom, cam, spot, onroom() { }, onpet() { } };
 })();
