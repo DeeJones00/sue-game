@@ -115,14 +115,14 @@ function scatter(all, room, size, rand, mix) {
       if (o && items.some(q => q.hang && hits(o.box, q.box, 1))) o = null;
       if (o) { o.hang = true; hung--; break; }
     }
-    const rest = ids.filter(i => side(i).length < 2), fits = []; // entre alguns lugares possíveis, prefere o mais bagunçado
-    for (let t = 0; t < 260 && !o && fits.length < 5; t++) {
+    const rest = ids.filter(i => side(i).length < 2), fits = []; // entre alguns lugares possíveis, usa o cômodo todo: foge dos montes e, depois dos primeiros, encosta por cima de um vizinho
+    for (let t = 0; t < 260 && !o && fits.length < 8; t++) {
       const id = rest[t % rest.length], [x0, y0, , x1, y1, z1] = SPRITES[id][5].map(v => v * size), fw = x1 - x0, fd = y1 - y0, way = t < 90 ? rand() : 1;
       if (way < .12 && P.cell.length) { // vão de estante: só o que cabe em pé e na profundidade
         const [X, Y, Z, w, h, s, own] = pick(P.cell), [a, b] = s === 'L' ? [fw, fd] : [fd, fw]; if (a + b * .5 > w + 5 || z1 + b * .8 > h + 5) continue;
         o = s === 'L' ? put(kind, id, X - (x0 + x1) / 2 - b * .2, Y + 3 - y1, Z, own) : put(kind, id, X + 3 - x1, Y - (y0 + y1) / 2 - b * .2, Z, own);
         if (o && !room4(o)) o = null; else if (o) o.cell = [X, Y, Z, w, h, s];
-      } else if (way < .55 && items.length > 4) { // em cima de outro de topo plano
+      } else if (way < .22 && items.length > 4) { // em cima de outro de topo plano
         const u = pick(items), [a, b, , c, d] = SPRITES[u.id][5]; let lid = u.hang || u.cell || u.id === id || (u.level || 0) >= (low(u.id) ? 2 : 1) ? null : SPRITES[u.id][6] || (low(u.id) ? [a * .8, b * .8, c * .8, d * .8] : null); if (!lid) continue;
         lid = lid.map(v => v * size); const W = lid[2] - lid[0], D = lid[3] - lid[1]; if (W * D < fw * fd * .3 || Math.max(fw - W, fd - D) > 18) continue;
         o = put(kind, id, u.at[0] + (lid[0] + lid[2]) / 2 - (x0 + x1) / 2 + (rand() - .5) * W * .45, u.at[1] + (lid[1] + lid[3]) / 2 - (y0 + y1) / 2 + (rand() - .5) * D * .45, u.box[5] - (SPRITES[u.id][6] ? .3 : 3), u.own);
@@ -131,9 +131,9 @@ function scatter(all, room, size, rand, mix) {
         const [X, Y, Z, w, d, own, wet] = some(), over = v => z1 < 24 ? 5 + v * .16 : 3 + v * .1, ox = over(fw), oy = over(fd), gx = w + 2 * ox - fw, gy = d + 2 * oy - fd; if (gx < 0 || gy < 0 || (wet && !WET.includes(kind))) continue;
         o = put(kind, id, X - ox - x0 + rand() * gx, Y - oy - y0 + rand() * gy, Z, own); if (o && !room4(o)) o = null;
       }
-      if (o) { o.near = items.filter(q => Math.abs(q.x - o.x) < (q.w + o.w) * .3 && Math.abs(q.y - o.y) < (q.h + o.h) * .3).length + rand(); fits.push(o); o = null; }
+      if (o) { const by = items.filter(q => Math.hypot(q.x - o.x, q.y - o.y) < 66).length, on = items.length > all.length * .2 && items.some(q => Math.abs(q.x - o.x) < (q.w + o.w) * .34 && Math.abs(q.y - o.y) < (q.h + o.h) * .34); o.near = by * (by > 4 ? 3 : 1) - (on ? 6 : 0) + rand() * .5; fits.push(o); o = null; }
     }
-    o ||= fits.sort((a, b) => b.near - a.near)[0]; if (!o) return null;
+    o ||= fits.sort((a, b) => a.near - b.near)[0]; if (!o) return null;
     items.push(o); used[o.id] = (used[o.id] || 0) + 1;
   }
   // de trás para a frente, como os móveis
@@ -146,8 +146,8 @@ function scatter(all, room, size, rand, mix) {
 function attempt(n, rand, limit) { // limit: máximo de espaços da bandeja que a solução pode usar
   const room = ROOMS[roomOf(n)];
   const mix = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand() * (i + 1) | 0;[a[i], a[j]] = [a[j], a[i]]; } return a; };
-  const size = 1.12, wild = 1.3 + rand() * 2.8; // tamanho dos objetos e variação na ordem das caixas
-  const names = mix(room.kinds).slice(0, Math.min(16, 8 + (n / 2 | 0)));
+  const size = 1.12, wild = 2.5 + rand() * 4; // tamanho dos objetos e variação na ordem das caixas
+  const names = mix(room.kinds).slice(0, Math.min(20, 8 + (n / 2 | 0)));
   let specs = Array.from({ length: Math.min(32, n < 1 ? 11 : 16 + Math.round(n * 1.3)) }, (_, i) => [names[i % names.length], n < 1 ? 3 : 3 + (rand() * 3 | 0)]);
   const all = mix(specs.flatMap(([k, c]) => Array(c).fill(k)));
   const items = scatter(all, roomOf(n), size, rand, mix); if (!items) return null;

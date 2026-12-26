@@ -1,5 +1,5 @@
 const $ = s => document.querySelector(s);
-const KEY = 'cantinho-2', V = 11; // V muda quando a criação das fases muda
+const KEY = 'cantinho-2', V = 12; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
@@ -144,13 +144,13 @@ async function open(n, fresh, teach) { // teach: pediu “Como jogar”
   level = L; st = start(L); past = []; uses = { ...HELP };
   if (fresh && n === save.level) { save.mid = null; persist(); }
   if (!fresh && save.mid && save.mid.n === n && save.mid.v === V) ({ st, uses } = JSON.parse(JSON.stringify(save.mid)));
-  lesson = null; show('play');
+  lesson = null; $('#coach').hidden = true; point(); show('play');
   $('#title').textContent = `Fase ${n + 1}`;
   scene.innerHTML = `<image href="rooms/${L.room}.webp" width="${SCENE.w}" height="${SCENE.h}"/><g id="pile"></g><g id="marks"></g>`;
   svg.innerHTML = `${DEFS}<g id="hud"></g><g id="fx"></g>`;
   gliding++; cam.z = 1; drawPile(); layout();
   const intro = gliding; setTimeout(() => { if (intro === gliding && ticket === opening) glide(...home0(), NEAR, 900); }, 900); // mostra o cômodo todo e se aproxima
-  if (teach || n === 0 && !save.taught) setTimeout(() => { if (ticket === opening && !won(st)) { lesson = { step: 0, back: !!teach && save.level > 0 }; coach(); } }, 1900);
+  idle(); if (teach || n === 0 && !save.taught || n === 1 && !save.helped) setTimeout(() => { if (ticket === opening && !won(st)) { lesson = { n: teach ? 0 : n, step: 0, back: !!teach && save.level > 0 }; coach(); } }, 1900);
   say(n && !save.walk ? 'Arraste para andar pelo cômodo. Com dois dedos, veja tudo' : '', 5000);
   if (n && !save.walk) { save.walk = true; persist(); } // a explicação de arrastar aparece uma vez só
   check();
@@ -262,52 +262,91 @@ function reveal(i) { // traz o objeto para a parte livre da tela
   if (x < FRAME.x + m || x > FRAME.x + FRAME.w - m || y < FRAME.y + roof() * FRAME.h + m || y > FRAME.y + FRAME.h - m * 2) glide(o.x, o.y - roof() * FRAME.h / cam.z / 2, cam.z, 350);
 }
 
-/* aula: na fase 1 (ou em Opções > Como jogar), uma mãozinha mostra cada regra e a pessoa pratica */
+/* aulas: a fase 1 (ou Opções > Como jogar) ensina as regras e a fase 2, as ajudas; uma mãozinha aponta e a pessoa pratica */
 const asked = i => st.baskets.findIndex(b => b && b.kind === level.items[i].kind), covered = i => coversOf(level, st, i).length > 0;
-const LESSON = [ // [o que precisa acontecer, quais objetos servem de exemplo, texto]
+const LESSONS = [[ // [o que precisa acontecer, quais objetos servem de exemplo (ou qual botão), texto]
   ['bin', i => !covered(i) && asked(i) >= 0, i => `A caixa “${level.items[i].kind}” quer este objeto. Toque nele!`],
   ['tray', i => !covered(i) && asked(i) < 0, () => 'Nenhuma caixa pede este: ele vai para a bandeja. Toque nele. Cuidado: se a bandeja lotar, você perde!'],
   ['under', covered, () => 'Este está embaixo de outro. Toque nele: ele só sai depois do que está em cima.'],
   ['walk', null, () => 'Arraste com um dedo para andar pelo cômodo. Com dois dedos, aproxime ou afaste.'],
-  ['ok', null, () => 'Travou? A lâmpada mostra o que pegar, a seta desfaz e “Encher” completa uma caixa. Leve tudo para as caixas para vencer!'],
-];
+  ['ok', null, () => 'Caixa cheia dá lugar a outra. Guarde tudo para vencer! Em dúvida, use a lâmpada, a seta ou “Encher”.'],
+], [
+  ['hint', '#hint', () => 'Não sabe o que pegar? Toque na lâmpada: ela mostra um bom objeto.'],
+  ['take', (i, best) => i === best, () => 'É este! Toque nele para pegar.'],
+  ['undo', '#undo', () => 'Pegou o objeto errado? Toque na seta para desfazer.'],
+  ['fill', '[data-fill]', () => 'Toque em “Encher”: ele completa a caixa inteira de uma vez. Aqui é só treino, depois você recebe todas as ajudas de volta.'],
+  ['ok', null, () => 'Antes de pegar, olhe as caixas e o que está embaixo. Assim a bandeja não lota. Se você parar para pensar, a mãozinha ajuda.'],
+]];
+const COUNTS = { bin: ['bin', 'fill'], take: ['bin', 'tray', 'fill'] }, FINGER = '<use href="#i-hand"/>';
 function seen(i) { // ponto visível mais perto do meio do objeto e quanto dele aparece
   const o = level.items[i]; let best = null, d0 = 1e9, n = 0, all = 0;
   for (let k = 0; k < 400; k++) { const a = (k % 20 + .5) / 20 - .5, b = ((k / 20 | 0) + .5) / 20 - .5, x = o.x + a * o.w, y = o.y + b * o.h, d = a * a + b * b; if (!touches(o, x, y)) continue; all++; if (topAt(x, y) !== i) continue; n++; if (d < d0) { d0 = d; best = [x, y]; } }
   return { at: best, part: n / all };
 }
 function coach() { // mostra o passo atual
-  const [, fits, text] = LESSON[lesson.step], [mx, my] = [MID, (TOP + SCENE.h) / 2 + 60]; let i = null, at = null;
+  const steps = LESSONS[lesson.n], [what, how, text] = steps[lesson.step], button = typeof how === 'string', fits = button ? null : how, best = suggest(level, st), [mx, my] = [MID, (TOP + SCENE.h) / 2 + 60]; let i = null, at = null;
+  say(''); point();
+  if (button) {
+    if (what === 'undo' && !past.length) return learn(what); // nada para desfazer
+    if (!uses[what]) { uses[what] = HELP[what]; drawHud(); }
+    point(how);
+  }
   if (fits) {
-    for (const j of st.left.filter(j => fits(j) && level.items[j].kind !== 'Gatinho').sort((a, b) => Math.hypot(level.items[a].x - mx, level.items[a].y - my) - Math.hypot(level.items[b].x - mx, level.items[b].y - my))) { const v = seen(j); if (v.part > .35) { i = j; at = v.at; break; } }
-    if (i === null) return learn(LESSON[lesson.step][0]); // sem exemplo na pilha: passa adiante
+    for (const j of st.left.filter(j => fits(j, best) && (what === 'take' || level.items[j].kind !== 'Gatinho')).sort((a, b) => Math.hypot(level.items[a].x - mx, level.items[a].y - my) - Math.hypot(level.items[b].x - mx, level.items[b].y - my))) { const v = seen(j); if (v.at && (v.part > .35 || what === 'take')) { i = j; at = v.at; break; } }
+    if (i === null) return learn(what); // sem exemplo na pilha: passa adiante
     const o = level.items[i]; glide(o.x, o.y - (roof() * .5 + .06) * FRAME.h / NEAR, NEAR, 450);
   }
-  $('#coach p').textContent = text(i); $('#coach small').textContent = `${lesson.step + 1} de ${LESSON.length}`;
-  const end = lesson.step === LESSON.length - 1; $('#skip').textContent = end ? lesson.back ? 'Voltar à minha fase' : 'Entendi, vamos jogar!' : 'Pular'; $('#skip').classList.toggle('yellow', end);
+  $('#coach p').textContent = text(i); $('#coach small').textContent = `${lesson.step + 1} de ${steps.length}`;
+  const end = lesson.step === steps.length - 1; $('#skip').textContent = end ? lesson.back ? 'Voltar à minha fase' : 'Entendi, vamos jogar!' : 'Pular'; $('#skip').classList.toggle('yellow', end);
   $('#coach').hidden = !$('#panel').hidden;
   $('#marks').innerHTML = '';
-  if (end) for (const b of ['#undo', '#hint']) $(b).animate([{ transform: 'none' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 700, iterations: 4 });
-  if (LESSON[lesson.step][0] === 'walk') at = [cam.x, cam.y + roof() * FRAME.h / cam.z / 2];
+  if (end && !lesson.n) for (const b of ['#undo', '#hint']) $(b).animate([{ transform: 'none' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 700, iterations: 4 });
+  if (what === 'walk') at = [cam.x, cam.y + roof() * FRAME.h / cam.z / 2];
   if (!at) return;
   if (i !== null) outline(i, '#ffb400', true);
-  $('#marks').insertAdjacentHTML('beforeend', `<g transform="translate(${at})"><g class="hand ${i === null ? 'swipe' : ''}"><path d="M-8 6Q-8 -2 0 -2T8 6V30L27 34Q36 36 35 46L32 66Q30 78 18 78H2Q-6 78 -11 71L-27 48Q-31 41 -25 37T-14 39L-8 45Z" fill="#fff" stroke="#123a91" stroke-width="4" stroke-linejoin="round"/><path d="M8 30V44M17 33V45M26 35V46" stroke="#9db6e6" stroke-width="3" stroke-linecap="round"/></g></g>`);
+  showHand(at, i === null);
+}
+function showHand(at, swipe) {
+  $('#marks').insertAdjacentHTML('beforeend', `<g transform="translate(${at})"><g class="hand ${swipe ? 'swipe' : ''}">${FINGER}</g></g>`);
 }
 function learn(what) { // algo aconteceu na partida: avança a aula ou refaz o exemplo
   if (!lesson) return;
-  if (what === LESSON[lesson.step][0]) { if (what === 'ok') return; lesson.step++; }
+  const now = LESSONS[lesson.n][lesson.step][0];
+  if (what && (COUNTS[now] || [now]).includes(what)) { if (what === 'ok') return; lesson.step++; }
   coach();
 }
-$('#skip').onclick = () => { const back = lesson?.back; lesson = null; save.taught = save.walk = true; persist(); $('#coach').hidden = true; $('#marks').innerHTML = ''; sfx.pop(); if (back) open(save.level); };
+function point(css) { // mãozinha sobre um botão (sem botão, some)
+  const el = css && $(css), h = $('#point'); h.toggleAttribute('hidden', !el); h.innerHTML = ''; if (!el) return;
+  const r = el.getBoundingClientRect(), b = $('#play').getBoundingClientRect(), low = r.top > b.top + b.height / 2;
+  h.style.left = r.left - b.left + r.width / 2 + 'px'; h.style.top = r.top - b.top + (low ? 4 : r.height * .7) + 'px';
+  h.innerHTML = `<g transform="rotate(${low ? r.left > b.left + b.width / 2 ? 150 : 210 : 0}) scale(.8)"><g class="hand">${FINGER}</g></g>`;
+}
+function learned() { // fim da aula; na fase 2, as ajudas gastas no treino voltam
+  if (lesson.n) { uses = { ...HELP }; save.helped = true; } else save.taught = save.walk = true;
+  lesson = null; $('#coach').hidden = true; $('#marks').innerHTML = ''; point(); persist(); idle();
+}
+let quiet = 0;
+function idle() { // nas duas primeiras fases, quem fica parado recebe uma mãozinha (não gasta dica)
+  clearTimeout(quiet); if (!lesson && $('#marks .hand')) { $('#marks').innerHTML = ''; say(''); }
+  if (!level || level.n > 1) return;
+  const now = level;
+  quiet = setTimeout(() => {
+    if (level !== now || lesson || won(st) || !$('#panel').hidden || fingers.size) return;
+    const i = suggest(level, st), at = i === undefined || i === null ? null : seen(i).at; if (!at) return;
+    reveal(i); outline(i, '#ffb400', true); showHand(at); say('Que tal este?', 6000);
+  }, 8000);
+}
+document.addEventListener('pointerdown', idle, true); document.addEventListener('pointerup', idle, true);
+$('#skip').onclick = () => { const back = lesson.back; learned(); changed(); drawHud(); sfx.pop(); if (back) open(save.level); };
 
 /* janelas */
 function panel(title, text, buttons, low, cat) {
   $('#panel img').hidden = !cat; if (cat) $('#panel img').src = `cats/${cat}.webp`;
   $('#panel h2').textContent = title; $('#panel p').textContent = text; $('#panel').classList.toggle('low', !!low);
   $('#actions').replaceChildren(...buttons.map(([t, fn, yellow]) => { const b = document.createElement('button'); b.className = 'btn' + (yellow ? ' yellow' : ''); b.textContent = t; b.onclick = fn; return b; }));
-  $('#panel').hidden = false; $('#coach').hidden = true; $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = true; say('');
+  $('#panel').hidden = false; $('#coach').hidden = true; point(); $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = true; say('');
 }
-function closePanel() { $('#panel').hidden = true; $('#coach').hidden = !lesson; $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = false; }
+function closePanel() { $('#panel').hidden = true; if (lesson) coach(); $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = false; }
 function options() {
   const sound = [save.sound ? 'Som: ligado' : 'Som: desligado', () => { save.sound = !save.sound; persist(); if (!save.sound) hush(); unlock(); sfx.pop(); options(); }], how = ['Como jogar', () => open(0, false, true)];
   panel('Opções', '', level ? [['Continuar', () => { closePanel(); drawHud(); check(); }, true], sound, how, ['Recomeçar fase', () => open(level.n, true)], ['Ver a casa', () => house()], ['Início', home]] : [sound, how, ['Fechar', closePanel, true]]);
@@ -317,7 +356,8 @@ function check() {
   if (!$('#panel').hidden) return;
   const n = level.n;
   if (won(st)) {
-    if (lesson) { lesson = null; save.taught = true; $('#marks').innerHTML = ''; }
+    if (lesson) learned();
+    $('#marks').innerHTML = '';
     const first = n === save.level; if (first) { save.level++; save.mid = null; } persist(); sfx.win(); glide(MID, SCENE.h, 1, 700);
     $('#hud').innerHTML = '';
     $('#pile').innerHTML = `<image href="rooms/${level.room}-ok.webp" width="${SCENE.w}" height="${SCENE.h}"/>`; $('#pile').animate([{ opacity: 0 }, { opacity: 1 }], 600);
@@ -331,19 +371,19 @@ function check() {
 }
 function undo(k = 1) {
   let p; while (k-- && past.length) p = past.pop();
-  if (p) { st = p.st; uses.fill = p.fill; uses.undo--; changed(); drawPile(); drawHud(); sfx.pop(); learn(); }
+  if (p) { st = p.st; uses.fill = p.fill; uses.undo--; changed(); drawPile(); drawHud(); sfx.pop(); learn('undo'); }
 }
 $('#undo').onclick = () => undo();
 $('#hint').onclick = () => {
   const i = suggest(level, st); if (i === undefined || i === null || !uses.hint) return;
-  uses.hint--; changed(); drawHud(); reveal(i); outline(i, '#ffb400'); wiggle(i); sfx.pop();
+  uses.hint--; changed(); drawHud(); reveal(i); outline(i, '#ffb400'); wiggle(i); sfx.pop(); learn('hint');
 };
 function fill(k) {
   const b = st.baskets[k]; if (!b || !uses.fill) return;
   remember(); uses.fill--;
   const got = st.left.filter(i => level.items[i].kind === b.kind).slice(-(b.need - b.have));
   got.forEach(i => { take(level, st, i); node(i).remove(); });
-  changed(); sfx.pop(); learn('bin');
+  changed(); sfx.pop(); learn('fill');
   got.forEach((i, j) => fly(i, BX(k), BY() - 20, () => { if (j) return; drawHud(k); sfx.full(); sparkle(BX(k), BY(), 10); check(); }));
 }
 

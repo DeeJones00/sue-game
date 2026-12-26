@@ -31,6 +31,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #coach{position:absolute;left:14px;right:14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:10px 14px;border-radius:18px;background:#123a91f2;border:3px solid #ffd44d;pointer-events:none}
 #coach[hidden]{display:none}#coach p{width:100%;font-size:17px;line-height:1.25}#coach small{font-size:14px;color:#bcd9ff}
 #skip{pointer-events:auto;width:auto;min-height:44px;padding:0 18px;font-size:16px}
+#point{position:absolute;width:1px;height:1px;overflow:visible;pointer-events:none}#point[hidden]{display:none}
 .hand{animation:tap 1s ease-in-out infinite}.hand.swipe{animation:swipe 1.8s ease-in-out infinite}
 @keyframes tap{50%{transform:translateY(16px)}}@keyframes swipe{0%,100%{transform:translateX(-90px)}50%{transform:translateX(90px)}}
 
