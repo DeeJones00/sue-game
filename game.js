@@ -103,7 +103,7 @@ let level = null, st, past, uses, msgTimer, opening = 0;
 const svg = $('#stage'), scene = $('#scene'); // caixas, bandeja e efeitos (fixos) / cômodo (anda com a câmera)
 // Com a câmera toda afastada (cam.z = 1) as duas telas usam as mesmas medidas, o quadro FRAME, preso embaixo no cenário.
 // hudY é o topo das caixas e hs o tamanho delas (desenhadas para 360 de largura)
-const cam = { x: 0, y: 0, z: 1 }, NEAR = 1.4, SHARP = 1.5; let FRAME = null, gliding = 0, lesson = null;
+const cam = { x: 0, y: 0, z: 1 }, NEAR = 1.4, SHARP = 1.5; let FRAME = null, gliding = 0, lesson = null, demo = false; // demo: treino aberto em “Como jogar”, não mexe na partida salva
 let hudY = 0, hs = 1;
 const MID = SCENE.w / 2, BX = k => MID + (k - 1) * 116 * hs, TX = i => MID + (i - 3) * 48 * hs, BY = () => hudY + 58 * hs, TY = () => hudY + 127 * hs;
 function layout() {
@@ -141,16 +141,16 @@ async function open(n, fresh, teach) { // teach: pediu “Como jogar”
   const ids = [...new Set(L.items.map(o => o.id))];
   await Promise.all([load(`rooms/${L.room}.webp`), load(`rooms/${L.room}-ok.webp`), ...ids.map(id => load(spriteUrl(id)))]);
   if (ticket !== opening) return;
-  level = L; st = start(L); past = []; uses = { ...HELP };
+  demo = !!teach && save.level > 0; level = L; st = start(L); past = []; uses = { ...HELP };
   if (fresh && n === save.level) { save.mid = null; persist(); }
-  if (!fresh && save.mid && save.mid.n === n && save.mid.v === V) ({ st, uses } = JSON.parse(JSON.stringify(save.mid)));
+  if (!fresh && !demo && save.mid && save.mid.n === n && save.mid.v === V) ({ st, uses } = JSON.parse(JSON.stringify(save.mid)));
   lesson = null; $('#coach').hidden = true; point(); show('play');
   $('#title').textContent = `Fase ${n + 1}`;
   scene.innerHTML = `<image href="rooms/${L.room}.webp" width="${SCENE.w}" height="${SCENE.h}"/><g id="pile"></g><g id="marks"></g>`;
   svg.innerHTML = `${DEFS}<g id="hud"></g><g id="fx"></g>`;
   gliding++; cam.z = 1; drawPile(); layout();
   const intro = gliding; setTimeout(() => { if (intro === gliding && ticket === opening) glide(...home0(), NEAR, 900); }, 900); // mostra o cômodo todo e se aproxima
-  idle(); if (teach || n === 0 && !save.taught || n === 1 && !save.helped) setTimeout(() => { if (ticket === opening && !won(st)) { lesson = { n: teach ? 0 : n, step: 0, back: !!teach && save.level > 0 }; coach(); } }, 1900);
+  idle(); if (teach || n === 0 && !save.taught || n === 1 && !save.helped) setTimeout(() => { if (ticket === opening && !won(st)) { lesson = { n, step: 0, back: demo }; coach(); } }, 1900);
   say(n && !save.walk ? 'Arraste para andar pelo cômodo. Com dois dedos, veja tudo' : '', 5000);
   if (n && !save.walk) { save.walk = true; persist(); } // a explicação de arrastar aparece uma vez só
   check();
@@ -198,7 +198,7 @@ function fly(i, x, y, then) {
     .onfinish = () => { g.remove(); if (level === current && $('#panel').hidden) then(); };
 }
 const remember = () => past.push({ st: clone(st), fill: uses.fill });
-const changed = () => { if (level.n !== save.level) return; save.mid = { v: V, n: level.n, st, uses }; persist(); };
+const changed = () => { if (demo || level.n !== save.level) return; save.mid = { v: V, n: level.n, st, uses }; persist(); };
 
 function tap(i) {
   if (!$('#panel').hidden) return;
@@ -297,7 +297,7 @@ function coach() { // mostra o passo atual
     const o = level.items[i]; glide(o.x, o.y - (roof() * .5 + .06) * FRAME.h / NEAR, NEAR, 450);
   }
   $('#coach p').textContent = text(i); $('#coach small').textContent = `${lesson.step + 1} de ${steps.length}`;
-  const end = lesson.step === steps.length - 1; $('#skip').textContent = end ? lesson.back ? 'Voltar à minha fase' : 'Entendi, vamos jogar!' : 'Pular'; $('#skip').classList.toggle('yellow', end);
+  const end = lesson.step === steps.length - 1; $('#skip').textContent = end ? lesson.back ? lesson.n ? 'Voltar à minha fase' : 'Agora, as ajudas' : 'Entendi, vamos jogar!' : 'Pular'; $('#skip').classList.toggle('yellow', end);
   $('#coach').hidden = !$('#panel').hidden;
   $('#marks').innerHTML = '';
   if (end && !lesson.n) for (const b of ['#undo', '#hint']) $(b).animate([{ transform: 'none' }, { transform: 'scale(1.18)' }, { transform: 'none' }], { duration: 700, iterations: 4 });
@@ -337,7 +337,7 @@ function idle() { // nas duas primeiras fases, quem fica parado recebe uma mãoz
   }, 8000);
 }
 document.addEventListener('pointerdown', idle, true); document.addEventListener('pointerup', idle, true);
-$('#skip').onclick = () => { const back = lesson.back; learned(); changed(); drawHud(); sfx.pop(); if (back) open(save.level); };
+$('#skip').onclick = () => { const { back, n, step } = lesson, more = back && !n && step === LESSONS[0].length - 1; learned(); changed(); drawHud(); sfx.pop(); if (more) open(1, false, true); else if (back) open(save.level); };
 
 /* janelas */
 function panel(title, text, buttons, low, cat) {
@@ -349,7 +349,7 @@ function panel(title, text, buttons, low, cat) {
 function closePanel() { $('#panel').hidden = true; if (lesson) coach(); $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = false; }
 function options() {
   const sound = [save.sound ? 'Som: ligado' : 'Som: desligado', () => { save.sound = !save.sound; persist(); if (!save.sound) hush(); unlock(); sfx.pop(); options(); }], how = ['Como jogar', () => open(0, false, true)];
-  panel('Opções', '', level ? [['Continuar', () => { closePanel(); drawHud(); check(); }, true], sound, how, ['Recomeçar fase', () => open(level.n, true)], ['Ver a casa', () => house()], ['Início', home]] : [sound, how, ['Fechar', closePanel, true]]);
+  panel('Opções', '', level ? [['Continuar', () => { closePanel(); drawHud(); check(); }, true], sound, how, ['Recomeçar fase', () => open(level.n, !demo, demo)], ['Ver a casa', () => house()], ['Início', home]] : [sound, how, ['Fechar', closePanel, true]]);
 }
 $('#gear').onclick = options;
 function check() {
@@ -358,15 +358,15 @@ function check() {
   if (won(st)) {
     if (lesson) learned();
     $('#marks').innerHTML = '';
-    const first = n === save.level; if (first) { save.level++; save.mid = null; } persist(); sfx.win(); glide(MID, SCENE.h, 1, 700);
+    const first = !demo && n === save.level; if (first) { save.level++; save.mid = null; } persist(); sfx.win(); glide(MID, SCENE.h, 1, 700);
     $('#hud').innerHTML = '';
     $('#pile').innerHTML = `<image href="rooms/${level.room}-ok.webp" width="${SCENE.w}" height="${SCENE.h}"/>`; $('#pile').animate([{ opacity: 0 }, { opacity: 1 }], 600);
     for (let i = 0; i < 7; i++) sparkle(100 + Math.random() * 530, 480 + Math.random() * 580, 10);
     const end = first && save.level % PER_ROOM === 0, all = end && save.level === ROOMS.length * PER_ROOM;
-    panel(all ? 'Casa arrumada!' : end ? 'Cômodo arrumado!' : 'Muito bem!', all ? 'Todos os cômodos estão em ordem. Agora vêm novas bagunças!' : end && save.level < ROOMS.length * PER_ROOM ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [['Próxima fase', () => open(n + 1), true], ['Ver a casa', () => house()]], true, 'gato-feliz');
+    panel(all ? 'Casa arrumada!' : end ? 'Cômodo arrumado!' : 'Muito bem!', all ? 'Todos os cômodos estão em ordem. Agora vêm novas bagunças!' : end && save.level < ROOMS.length * PER_ROOM ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [['Próxima fase', () => open(demo ? save.level : n + 1), true], ['Ver a casa', () => house()]], true, 'gato-feliz');
   } else if (stuck(level, st)) {
     sfx.no();
-    panel('Bandeja cheia!', past.length && uses.undo ? 'Volte algumas jogadas ou comece de novo.' : 'Estude a pilha e tente outra ordem.', [...(past.length && uses.undo ? [[`Voltar 3 jogadas (${uses.undo})`, () => { closePanel(); undo(3); }, true]] : []), ['Recomeçar fase', () => open(n, true)]], false, 'gato-julgando');
+    panel('Bandeja cheia!', past.length && uses.undo ? 'Volte algumas jogadas ou comece de novo.' : 'Estude a pilha e tente outra ordem.', [...(past.length && uses.undo ? [[`Voltar 3 jogadas (${uses.undo})`, () => { closePanel(); undo(3); }, true]] : []), ['Recomeçar fase', () => open(n, !demo, demo)]], false, 'gato-julgando');
   }
 }
 function undo(k = 1) {

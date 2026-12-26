@@ -4,7 +4,7 @@
 img,image{-webkit-user-drag:none;pointer-events:none}
 [hidden]{display:none!important}
 html,body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;background:linear-gradient(#7cc4ff,#2f7ff0);font-family:Lilita,ui-rounded,system-ui,sans-serif;color:#fff;-webkit-text-size-adjust:100%}
-main,#panel{position:absolute;inset:0;margin:auto;max-width:60vh;overflow:hidden}
+main,#panel{position:absolute;inset:0;margin:auto;max-width:60vh;overflow:hidden;overflow:clip}
 h1,h2,.btn,#next,.card span{paint-order:stroke fill;-webkit-text-stroke:0}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
