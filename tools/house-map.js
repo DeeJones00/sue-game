@@ -2,11 +2,13 @@
 const rooms = require('./rooms.js'), { pt, R } = rooms, { poly, box, cyl, onF, r, c, el, ln, times, bush, shadow, clip, lite, dark } = rooms.art;
 // MID: faixa da casa, em boa resolução; acima e abaixo dela o terreno é mais simples (só aparece com o mapa afastado)
 const FRAME = { x: -910, y: -1520, w: 2520, h: 4900 }, MID = [-290, 1950], H = 3 * R;
-const C = 110, W = H + C, X2 = R + C, X3 = X2 + R; // corredor, largura da casa e início das colunas da ala social
+const AX = -1290, SOT = 110, C = 110, W = H + C, X2 = R + C, X3 = X2 + R; // corredor, largura da casa e início das colunas da ala social
 // Planta. Ala íntima (esquerda): closet, quarto, banheiro. Corredor da porta de entrada até o fundo.
 // Ala social (direita): escritório, sala e varanda; sala de Natal e cozinha, que dá para o piquenique no jardim.
 // Cada cômodo: [x, y, { L/R: parede externa alta, dl/dr: porta na parede baixa, fx/fy: frente da casa }]
-const PLACES = [[0, R, { L: 1 }], [X3, R, { fx: 1, dl: 1 }], [0, 2 * R, { L: 1, fy: 1 }], [X2, R, { dl: 1 }], [X2, 0, { R: 1, dl: 1 }], [X2, 2 * R, { dr: 1 }], [0, 0, { L: 1, R: 1 }], [X3, 0, { R: 1, fx: 1, dl: 1 }], [X3 + 24, 2 * R + 24, {}], [W + 178, 330, {}]];
+const PLACES = [[0, R, { L: 1 }], [X3, R, { fx: 1, dl: 1 }], [0, 2 * R, { L: 1, fy: 1 }], [X2, R, { dl: 1 }], [X2, 0, { R: 1, dl: 1 }], [X2, 2 * R, { dr: 1 }], [0, 0, { L: 1, R: 1 }], [X3, 0, { R: 1, fx: 1, dl: 1 }], [X3 + 24, 2 * R + 24, {}], [W + 178, 330, {}],
+  // capítulo 2: casinha dos fundos (o sótão fica num piso mais alto, SOT) e estufa no jardim da frente
+  [AX, AX + R, { L: 1, fy: 1 }], [AX, AX, { L: 1, R: 1 }, SOT], [AX + R, AX + R, { dl: 1, dr: 1, fx: 1, fy: 1 }], [AX + R, AX, { R: 1, fx: 1 }], [520, H + 64, {}]];
 const quad = (x, y, w, d, f, st, z = 0) => poly([pt(x, y, z), pt(x + w, y, z), pt(x + w, y + d, z), pt(x, y + d, z)], f, st);
 const conifer = (x, y, s) => el(x, y, 34 * s, 13 * s, '#3c7a35', 'none') + `<rect x="${x - 6 * s}" y="${y - 22 * s}" width="${12 * s}" height="${24 * s}" fill="#8a5230" stroke="#4b2d22" stroke-width="2"/>` + [[46, 0, '#2f9a48'], [39, -32, '#37a951'], [31, -62, '#43b85b'], [21, -90, '#55c869']].map(([w, d, f]) => `<path d="M${x} ${y + (d - 72) * s}Q${x + w * .4 * s} ${y + (d - 36) * s} ${x + w * s} ${y + (d - 16) * s}Q${x + w * .72 * s} ${y + (d - 4) * s} ${x + w * .5 * s} ${y + (d - 13) * s}Q${x + w * .25 * s} ${y + (d + 1) * s} ${x} ${y + (d - 9) * s}Q${x - w * .25 * s} ${y + (d + 1) * s} ${x - w * .5 * s} ${y + (d - 13) * s}Q${x - w * .72 * s} ${y + (d - 4) * s} ${x - w * s} ${y + (d - 16) * s}Q${x - w * .4 * s} ${y + (d - 36) * s} ${x} ${y + (d - 72) * s}Z" fill="${f}" stroke="#1d6636" stroke-width="2"/>` + ln(`M${x - w * .5 * s} ${y + (d - 24) * s}q${w * .2 * s} ${-3 * s} ${w * .32 * s} ${-14 * s}`, '#a5ec9a', 2.5)).join('');
 const roundTree = (x, y, s) => el(x, y, 36 * s, 14 * s, '#3c7a35', 'none') + `<path d="M${x - 8 * s} ${y}Q${x - 4 * s} ${y - 40 * s} ${x - 8 * s} ${y - 70 * s}H${x + 8 * s}Q${x + 4 * s} ${y - 40 * s} ${x + 9 * s} ${y}Z" fill="#a8653a" stroke="#5f3423" stroke-width="2"/>` + bush(x, y - 100 * s, 42 * s, '#5cb548');
