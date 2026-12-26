@@ -77,7 +77,7 @@ const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data
   const shot = (svg, vb, k, gray) => page.evaluate(async ([svg, [x, y, w, h], k, gray]) => { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${w * k}" height="${h * k}">${svg}</svg>`); await im.decode(); const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const X = c.getContext('2d'); if (gray) X.filter = 'grayscale(1) brightness(.72) contrast(.92)'; X.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/webp', .84); }, [DEFS + svg, vb, k, gray]);
   const F = land.FRAME, soil = land.base(), box = [-36, 160, 592, 660];
   if (so < 0) {
-  for (let i = 0; i < 4; i++) write(`house/land${i}.webp`, await shot(soil, [F.x + i % 2 * F.w / 2, land.MID[0] + (i >> 1) * land.MID[1] / 2, F.w / 2, land.MID[1] / 2], 1.3));
+  for (let i = 0; i < 4; i++) write(`house/land${i}.webp`, await shot(soil, [F.x + i % 2 * F.w / 2, land.MID[0] + (i >> 1) * land.MID[1] / 2, F.w / 2, land.MID[1] / 2], 1.15));
   for (const [i, y, h] of [[4, F.y, land.MID[0] - F.y], [5, land.MID[0] + land.MID[1], F.y + F.h - land.MID[0] - land.MID[1]]]) write(`house/land${i}.webp`, await shot(soil, [F.x, y, F.w, h], .7));
   for (const [t, draw] of land.trees.entries()) write(`house/tree${t}.webp`, await shot(draw(60, 170, 1), [0, 0, 120, 190], 1.8));
   write('house/hall.webp', await shot(land.hall(), land.hallBox, 1.5));
@@ -92,7 +92,7 @@ const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data
   }
   if (so >= 0) { await browser.close(); return console.log(ids.length, 'objetos'); }
   const k = rooms.pt(0, 0);
-  fs.writeFileSync(root + '/land.js', '// Gerado por tools/build-art.js: medidas do mapa da casa\nconst LAND = ' + JSON.stringify({ frame: F, mid: land.MID, box, side: rooms.R, at: k, ax: rooms.pt(1, 0).map((n, j) => +(n - k[j]).toFixed(4)), ay: rooms.pt(0, 1).map((n, j) => +(n - k[j]).toFixed(4)), rooms: land.PLACES.map(([x, y]) => rooms.pt(x, y).map((n, j) => +(n - k[j]).toFixed(1))), trees: land.TREES, order: land.ORDER, hall: land.hallBox, cats: Array.from(rooms, q => q.ok.filter(o => /^gato/.test(o[0])).map(([, x, y, z, s = 56]) => { const [a, b] = rooms.pt(x, y, z); return [Math.round(a - X0), Math.round(b - Y0 - s * .4), Math.round(s * .6)]; })[0] || null) }) + ';\n');
+  fs.writeFileSync(root + '/land.js', '// Gerado por tools/build-art.js: medidas do mapa da casa\nconst LAND = ' + JSON.stringify({ frame: F, mid: land.MID, box, side: rooms.R, at: k, ax: rooms.pt(1, 0).map((n, j) => +(n - k[j]).toFixed(4)), ay: rooms.pt(0, 1).map((n, j) => +(n - k[j]).toFixed(4)), rooms: land.PLACES.map(([x, y, , z = 0]) => rooms.pt(x, y, z).map((n, j) => +(n - k[j]).toFixed(1))), trees: land.TREES, order: land.ORDER, hall: land.hallBox, cats: Array.from(rooms, q => q.ok.filter(o => /^gato/.test(o[0])).map(([, x, y, z, s = 56]) => { const [a, b] = rooms.pt(x, y, z); return [Math.round(a - X0), Math.round(b - Y0 - s * .4), Math.round(s * .6)]; })[0] || null) }) + ';\n');
   const put = (id, x, y, s, a) => `<image href="${drawn[id] || made[id].crop}" x="${x}" y="${y}" width="${s}" height="${s}" transform="rotate(${a} ${x + s / 2} ${y + s / 2})"/>`;
   for (const [n, s] of [['icon-192', 192], ['icon-512', 512], ['apple-touch-icon', 180]]) {
     await page.setViewportSize({ width: s, height: s });

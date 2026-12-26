@@ -25,8 +25,8 @@ const Land = (() => {
     const img = (src, x, y, w, h, cls = '') => `<img class="${cls}" alt="" draggable="false" src="${src}" style="left:${(x - F.x) * S}px;top:${(y - F.y) * S}px;width:${w * S}px;height:${h * S}px">`;
     const [my, mh] = LAND.mid; let html = img('house/land4.webp', F.x, F.y, F.w, my - F.y + 1) + img('house/land5.webp', F.x, my + mh - 1, F.w, F.y + F.h - my - mh + 1), names = '';
     for (let i = 0; i < 4; i++) html += img(`house/land${i}.webp`, F.x + i % 2 * F.w / 2, my + (i >> 1) * mh / 2, F.w / 2 + 1, mh / 2 + 1);
-    for (const [n, i] of LAND.order.entries()) {
-      if (n === 3) html += img('house/hall.webp', ...LAND.hall);
+    for (const i of LAND.order) { // -1: o corredor
+      if (i < 0) { html += img('house/hall.webp', ...LAND.hall); continue; }
       const [x, y] = LAND.rooms[i];
       html += img(`house/${i}-${{ ok: 'ok', now: 'mess', lock: 'lock' }[state(i)]}.webp`, x + B[0], y + B[1], B[2], B[3]);
       if (i === home) { const [a, b] = spot(i, side * .4, side * .86); html += img('sprites/gato-0-l.webp', a - 42, b - 84, 84, 108, 'pet'); }

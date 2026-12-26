@@ -1,6 +1,6 @@
 // Regras do jogo, sem nada de tela.
 const TRAY_SIZE = 7, PER_ROOM = 5;
-const roomOf = n => Math.floor(n / PER_ROOM) % ROOMS.length;
+const TOTAL = ROOMS.length * PER_ROOM, roomOf = n => Math.min(ROOMS.length - 1, Math.floor(n / PER_ROOM));
 
 function rng(a) {
   return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
