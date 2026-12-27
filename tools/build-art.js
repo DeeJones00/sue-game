@@ -75,24 +75,28 @@ const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data
   fs.writeFileSync(root + '/spots.js', `// Gerado por tools/build-art.js: tamanho do cenário e superfícies de cada cômodo (ver places() em tools/rooms.js)\nconst SCENE = { w: ${W}, h: ${HGT}, y0: ${rooms.pt(0, 0)[1] - Y0} }, PLACES = [\n${Array.from(rooms, q => '  ' + JSON.stringify(q.places)).join(',\n')}\n];\n`);
   // casa em 3D: terreno em 4 partes e cada cômodo arrumado (ok), bagunçado (mess) e trancado (lock)
   const shot = (svg, vb, k, gray) => page.evaluate(async ([svg, [x, y, w, h], k, gray]) => { const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${w * k}" height="${h * k}">${svg}</svg>`); await im.decode(); const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k); const X = c.getContext('2d'); if (gray) X.filter = 'grayscale(1) brightness(.72) contrast(.92)'; X.drawImage(im, 0, 0, c.width, c.height); return c.toDataURL('image/webp', .84); }, [DEFS + svg, vb, k, gray]);
-  const F = land.FRAME, soil = land.base(), box = [-36, 160, 592, 660];
-  if (so < 0) {
-  for (let i = 0; i < 4; i++) write(`house/land${i}.webp`, await shot(soil, [F.x + i % 2 * F.w / 2, land.MID[0] + (i >> 1) * land.MID[1] / 2, F.w / 2, land.MID[1] / 2], 1.15));
-  for (const [i, y, h] of [[4, F.y, land.MID[0] - F.y], [5, land.MID[0] + land.MID[1], F.y + F.h - land.MID[0] - land.MID[1]]]) write(`house/land${i}.webp`, await shot(soil, [F.x, y, F.w, h], .7));
-  for (const [t, draw] of land.trees.entries()) write(`house/tree${t}.webp`, await shot(draw(60, 170, 1), [0, 0, 120, 190], 1.8));
-  write('house/hall.webp', await shot(land.hall(), land.hallBox, 1.5));
-  }
-  for (const [i, [, , mode]] of land.PLACES.entries()) {
-    if (!pick(i)) continue;
-    const room = rooms.map(mode)[i];
-    const kinds = ROOMS[i].kinds.map(k => KINDS[k].filter(id => !/^gato|-[dw].$/.test(id))).filter(a => a.length), junk = Array.from({ length: 30 }, (_, k) => { const a = kinds[k % kinds.length]; return [a[k % a.length], 62 + (k * .618 % 1) * 240, 75 + (k + .5) / 30 * 235, 0, 48]; });
-    const dirt = rooms.art.times(26, k => { const [x, y] = rooms.pt(30 + (k * 73) % 280, 50 + (k * 131) % 260); return `<path d="M${x} ${y}q7 -7 13 0q-6 5 -13 0" fill="${['#b9793a', '#8f6a3c', '#d09a4a'][k % 3]}" transform="rotate(${k * 47} ${x} ${y})"/>`; });
-    write(`house/${i}-ok.webp`, await shot(room.bg + lay(room.ok.filter(o => !/^gato/.test(o[0]))) + room.front, box, 1.5));
-    for (const gray of [false, true]) write(`house/${i}-${gray ? 'lock' : 'mess'}.webp`, await shot(room.bg + dirt + lay(junk) + room.front, box, 1.5, gray));
+  // mapas: house/ é a casa, city/ a cidade. Em cada um, o terreno (land0-5), as árvores e os lugares
+  const box = [-36, 160, 592, 660], k0 = rooms.pt(0, 0), maps = [['house', land], ['city', require('./city-map.js')]];
+  for (const [dir, m] of maps) {
+    const F = m.FRAME, first = m.FIRST || 0; fs.mkdirSync(`${root}/${dir}`, { recursive: true });
+    if (so < 0) {
+      const soil = m.base();
+      for (let i = 0; i < 4; i++) write(`${dir}/land${i}.webp`, await shot(soil, [F.x + i % 2 * F.w / 2, m.MID[0] + (i >> 1) * m.MID[1] / 2, F.w / 2, m.MID[1] / 2], 1.15));
+      for (const [i, y, h] of [[4, F.y, m.MID[0] - F.y], [5, m.MID[0] + m.MID[1], F.y + F.h - m.MID[0] - m.MID[1]]]) write(`${dir}/land${i}.webp`, await shot(soil, [F.x, y, F.w, h], .7));
+      if (m.hall) write('house/hall.webp', await shot(m.hall(), m.hallBox, 1.5));
+      if (!first) for (const [t, draw] of m.trees.entries()) write(`house/tree${t}.webp`, await shot(draw(60, 170, 1), [0, 0, 120, 190], 1.8));
+    }
+    for (const [j, [, , mode]] of m.PLACES.entries()) {
+      const i = first + j; if (!pick(i)) continue;
+      const room = rooms.map(mode)[i];
+      const kinds = ROOMS[i].kinds.map(k => KINDS[k].filter(id => !/^gato|-[dw].$/.test(id))).filter(a => a.length), junk = Array.from({ length: 30 }, (_, k) => { const a = kinds[k % kinds.length]; return [a[k % a.length], 62 + (k * .618 % 1) * 240, 75 + (k + .5) / 30 * 235, 0, 48]; });
+      const dirt = rooms.art.times(26, k => { const [x, y] = rooms.pt(30 + (k * 73) % 280, 50 + (k * 131) % 260); return `<path d="M${x} ${y}q7 -7 13 0q-6 5 -13 0" fill="${['#b9793a', '#8f6a3c', '#d09a4a'][k % 3]}" transform="rotate(${k * 47} ${x} ${y})"/>`; });
+      write(`${dir}/${i}-ok.webp`, await shot(room.bg + lay(room.ok.filter(o => !/^gato/.test(o[0]))) + room.front, box, 1.5));
+      for (const gray of [false, true]) write(`${dir}/${i}-${gray ? 'lock' : 'mess'}.webp`, await shot(room.bg + dirt + lay(junk) + room.front, box, 1.5, gray));
+    }
   }
   if (so >= 0) { await browser.close(); return console.log(ids.length, 'objetos'); }
-  const k = rooms.pt(0, 0);
-  fs.writeFileSync(root + '/land.js', '// Gerado por tools/build-art.js: medidas do mapa da casa\nconst LAND = ' + JSON.stringify({ frame: F, mid: land.MID, box, side: rooms.R, at: k, ax: rooms.pt(1, 0).map((n, j) => +(n - k[j]).toFixed(4)), ay: rooms.pt(0, 1).map((n, j) => +(n - k[j]).toFixed(4)), rooms: land.PLACES.map(([x, y, , z = 0]) => rooms.pt(x, y, z).map((n, j) => +(n - k[j]).toFixed(1))), trees: land.TREES, order: land.ORDER, hall: land.hallBox, cats: Array.from(rooms, q => q.ok.filter(o => /^gato/.test(o[0])).map(([, x, y, z, s = 56]) => { const [a, b] = rooms.pt(x, y, z); return [Math.round(a - X0), Math.round(b - Y0 - s * .4), Math.round(s * .6)]; })[0] || null) }) + ';\n');
+  fs.writeFileSync(root + '/land.js', '// Gerado por tools/build-art.js: medidas dos mapas (casa e cidade)\nconst LAND = ' + JSON.stringify({ box, side: rooms.R, at: k0, ax: rooms.pt(1, 0).map((n, j) => +(n - k0[j]).toFixed(4)), ay: rooms.pt(0, 1).map((n, j) => +(n - k0[j]).toFixed(4)), maps: maps.map(([dir, m]) => ({ dir, first: m.FIRST || 0, frame: m.FRAME, mid: m.MID, rooms: m.PLACES.map(([x, y, , z = 0]) => rooms.pt(x, y, z).map((n, j) => +(n - k0[j]).toFixed(1))), trees: m.TREES, order: m.ORDER, hall: m.hallBox })), cats: Array.from(rooms, q => q.ok.filter(o => /^gato/.test(o[0])).map(([, x, y, z, s = 56]) => { const [a, b] = rooms.pt(x, y, z); return [Math.round(a - X0), Math.round(b - Y0 - s * .4), Math.round(s * .6)]; })) }) + ';\n');
   const put = (id, x, y, s, a) => `<image href="${drawn[id] || made[id].crop}" x="${x}" y="${y}" width="${s}" height="${s}" transform="rotate(${a} ${x + s / 2} ${y + s / 2})"/>`;
   for (const [n, s] of [['icon-192', 192], ['icon-512', 512], ['apple-touch-icon', 180]]) {
     await page.setViewportSize({ width: s, height: s });

@@ -14,9 +14,9 @@ const conifer = (x, y, s) => el(x, y, 34 * s, 13 * s, '#3c7a35', 'none') + `<rec
 const roundTree = (x, y, s) => el(x, y, 36 * s, 14 * s, '#3c7a35', 'none') + `<path d="M${x - 8 * s} ${y}Q${x - 4 * s} ${y - 40 * s} ${x - 8 * s} ${y - 70 * s}H${x + 8 * s}Q${x + 4 * s} ${y - 40 * s} ${x + 9 * s} ${y}Z" fill="#a8653a" stroke="#5f3423" stroke-width="2"/>` + bush(x, y - 100 * s, 42 * s, '#5cb548');
 
 let roofs = 0;
-function roof(alongY, [ox, oy] = [0, 0], from = 0, to = alongY ? H : W, z0 = 250, miter = 1, n = 34) { // água do telhado que desce até a parede externa; ox, oy: canto das paredes; miter: 1 se encontra a outra água
+function roof(alongY, [ox, oy] = [0, 0], from = 0, to = alongY ? H : W, z0 = 250, miter = 1, n = 34, tint = ['#f0793a', '#dd6229']) { // água do telhado que desce até a parede externa; ox, oy: canto das paredes; miter: 1 se encontra a outra água
   const P = (a, u) => { const d = -170 * u, z = z0 + 140 * u, b = from + d * miter, t = b + (to - b) * a; return alongY ? pt(ox + d, oy + t, z) : pt(ox + t, oy + d, z); };
-  const Q = [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], col = alongY ? '#f0793a' : '#dd6229', rows = 9;
+  const Q = [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], col = tint[alongY ? 0 : 1], rows = 9;
   let s = '';
   for (let j = rows - 1; j >= 0; j--) for (let i = 0; i < n; i++) {
     const a = (i + (j % 2) * .5) / n, a2 = Math.min(1, a + 1 / n), A = P(a, (j + 1) / rows), B = P(a2, (j + 1) / rows), C = P(a2, j / rows), D = P(a, j / rows), m = [(C[0] + D[0]) / 2, (C[1] + D[1]) / 2 + 9];
@@ -90,4 +90,4 @@ const ORDER = [], spans = [...PLACES.map(([x, y]) => [x, y, R, R]), [R, 0, C, H]
 { const put = i => { if (ORDER.includes(i)) return; spans.forEach((q, j) => { if (j !== i && before(q, spans[i])) put(j); }); ORDER.push(i); }; [...spans.keys()].sort((i, j) => spans[i][0] + spans[i][1] - spans[j][0] - spans[j][1]).forEach(put); }
 // árvores desenhadas por cima dos cômodos: [tipo, x, y, tamanho] já em medidas de tela
 const TREES = [[0, -130, H + 250, 1.2], [1, -240, H + 110, 1.15], [0, 214, H + 285, 1], [0, 1080, H + 330, 1]].map(([t, x, y, s]) => [t, ...pt(x, y).map(Math.round), s]);
-module.exports = { FRAME, MID, PLACES, ORDER: ORDER.map(i => i === PLACES.length ? -1 : i), TREES, base, hall, hallBox, trees: [conifer, roundTree] };
+module.exports = { FRAME, MID, PLACES, ORDER: ORDER.map(i => i === PLACES.length ? -1 : i), TREES, base, hall, hallBox, trees: [conifer, roundTree], roof, quad };

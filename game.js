@@ -47,7 +47,7 @@ async function meow(el) {
     s.connect(g).connect(ac.destination); s.start(); meow.count = (meow.count || 0) + 1;
   } catch { }
 }
-const onCat = (room, x, y) => { const c = LAND.cats[room]; return !!c && Math.hypot(c[0] - x, c[1] - y) < c[2]; }; // gatinho desenhado no cômodo arrumado (medidas do cenário)
+const onCat = (room, x, y) => LAND.cats[room].some(c => Math.hypot(c[0] - x, c[1] - y) < c[2]); // gatinhos desenhados no cômodo arrumado (medidas do cenário)
 
 /* imagens */
 const loaded = {};
@@ -80,14 +80,16 @@ $('#tour').onclick = () => house();
 
 /* a casa: arrastar, aproximar e tocar num cômodo para a câmera ir até ele */
 const roomState = i => roomDone(i) ? 'ok' : save.level >= i * PER_ROOM ? 'now' : 'lock';
-let inside = 0;
+let inside = 0, atlas = null; // atlas: mapa na tela, a casa ou a cidade
 function house(i = roomOf(save.level)) {
-  level = lesson = null; opening++; show('house');
-  Land.draw(roomState, k => ROOMS[k].name + { ok: ' ✓', now: ` ${save.level - k * PER_ROOM}/${PER_ROOM}`, lock: '' }[roomState(k)], roomOf(save.level));
-  visit(i, false);
+  level = lesson = null; opening++; show('house'); map(i); visit(i, false);
+}
+function map(i) {
+  atlas = Land.mapOf(i); $('#travel').textContent = atlas === Land.maps[0] ? 'Cidade' : 'Casa';
+  Land.draw(atlas, roomState, k => ROOMS[k].name + { ok: ' ✓', now: ` ${save.level - k * PER_ROOM}/${PER_ROOM}`, lock: '' }[roomState(k)], roomOf(save.level));
 }
 function visit(i, glide = true) {
-  const s = roomState(i), current = !over() && roomOf(save.level) === i, b = $('#enter'); inside = i;
+  const s = roomState(i), current = !over() && roomOf(save.level) === i, b = $('#enter'); inside = i; if (Land.mapOf(i) !== atlas) { map(i); glide = false; }
   $('#card h2').textContent = ROOMS[i].name;
   $('#card p').textContent = s === 'ok' ? 'Tudo arrumado ✓' : s === 'now' ? `${save.level - i * PER_ROOM} de ${PER_ROOM} fases` : `Trancado. Arrume antes: ${ROOMS[i - 1].name}`;
   b.hidden = s === 'lock'; b.textContent = current ? `Jogar fase ${save.level + 1}` : 'Jogar de novo';
@@ -98,6 +100,7 @@ function visit(i, glide = true) {
 Land.onpet = meow;
 Land.onroom = i => { if (i >= 0) { sfx.pop(); visit(i); } };
 $('#prev').onclick = () => Land.onroom(inside - 1); $('#succ').onclick = () => Land.onroom(inside + 1);
+$('#travel').onclick = () => { const m = Land.maps[+(atlas === Land.maps[0])], r = roomOf(save.level); Land.onroom(Land.mapOf(r) === m ? r : m.first); };
 $('#leave').onclick = home; $('#closer').onclick = () => Land.zoom(1.6); $('#farther').onclick = () => Land.zoom(1 / 1.6);
 
 /* partida */
@@ -352,7 +355,7 @@ function panel(title, text, buttons, low, cat) {
 function closePanel() { $('#panel').hidden = true; if (lesson) coach(); $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = false; }
 function options() {
   const sound = [save.sound ? 'Som: ligado' : 'Som: desligado', () => { save.sound = !save.sound; persist(); if (!save.sound) hush(); unlock(); sfx.pop(); options(); }], how = ['Como jogar', () => open(0, false, true)];
-  panel('Opções', '', level ? [['Continuar', () => { closePanel(); drawHud(); check(); }, true], sound, how, ['Recomeçar fase', () => open(level.n, !demo, demo)], ['Ver a casa', () => house()], ['Início', home]] : [sound, how, ['Fechar', closePanel, true]]);
+  panel('Opções', '', level ? [['Continuar', () => { closePanel(); drawHud(); check(); }, true], sound, how, ['Recomeçar fase', () => open(level.n, !demo, demo)], ['Ver o mapa', () => house()], ['Início', home]] : [sound, how, ['Fechar', closePanel, true]]);
 }
 $('#gear').onclick = options;
 function check() {
@@ -366,7 +369,7 @@ function check() {
     $('#pile').innerHTML = `<image href="rooms/${level.room}-ok.webp" width="${SCENE.w}" height="${SCENE.h}"/>`; $('#pile').animate([{ opacity: 0 }, { opacity: 1 }], 600);
     for (let i = 0; i < 7; i++) sparkle(100 + Math.random() * 530, 480 + Math.random() * 580, 10);
     const end = first && save.level % PER_ROOM === 0, all = end && over(), next = demo ? save.level : n + 1;
-    panel(all ? 'Casa arrumada!' : end ? 'Cômodo arrumado!' : 'Muito bem!', all ? 'Todos os lugares estão em ordem. Novos lugares em breve!' : end ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [...(next < TOTAL ? [['Próxima fase', () => open(next), true]] : []), ['Ver a casa', () => house(), next >= TOTAL]], true, 'gato-feliz');
+    panel(all ? 'Tudo arrumado!' : end ? 'Cômodo arrumado!' : 'Muito bem!', all ? 'Todos os lugares estão em ordem. Novos lugares em breve!' : end ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [...(next < TOTAL ? [['Próxima fase', () => open(next), true]] : []), ['Ver o mapa', () => house(), next >= TOTAL]], true, 'gato-feliz');
   } else if (stuck(level, st)) {
     sfx.no();
     panel('Bandeja cheia!', past.length && uses.undo ? 'Volte algumas jogadas ou comece de novo.' : 'Estude a pilha e tente outra ordem.', [...(past.length && uses.undo ? [[`Voltar 3 jogadas (${uses.undo})`, () => { closePanel(); undo(3); }, true]] : []), ['Recomeçar fase', () => open(n, !demo, demo)]], false, 'gato-julgando');

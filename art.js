@@ -16,4 +16,10 @@ const ROOMS = [
   ['Lavanderia', 'Cesto de roupa,Pregador,Ferro de passar,Amaciante,Sabão em pó,Vassoura,Pá de lixo,Borrifador,Avental,Lençol,Espanador,Meias,Camiseta,Calça,Toalha,Balde,Esponja,Cabide'],
   ['Ateliê', 'Tinta,Pincel,Tela,Paleta,Argila,Carretel,Botão,Giz de cera,Cola,Fita adesiva,Aquarela,Origami,Busto,Alfineteiro,Novelo,Tesoura,Lápis,Régua'],
   ['Estufa', 'Orquídea,Suculenta,Tulipa,Sementes,Adubo,Ancinho,Terrário,Planta carnívora,Bonsai,Abelha,Vasinho,Gnomo,Lagarta,Casa de passarinho,Regador,Borboleta,Cacto,Pá'],
+  // capítulo 3: a cidade
+  ['Cat café', 'Gatinho,Almofada,Cupcake,Rosquinha,Avental,Cappuccino,Croissant,Cardápio,Bule,Moedor,Torta,Macaron,Açucareiro,Bandeja,Bolacha de gato,Frappê,Lousa,Campainha'],
+  ['Confeitaria', 'Batedeira,Bolo,Confeitos,Saco de confeitar,Forminha,Batedor,Chocolate,Farinha,Ovos,Manteiga,Pudim,Brigadeiro,Balança,Chantilly,Rolo,Luva térmica,Morango,Leite'],
+  ['Floricultura', 'Lírio,Lavanda,Hortênsia,Papel de embrulho,Fita,Tesoura de poda,Etiqueta,Cartão,Arranjo,Caixa registradora,Coroa de flores,Beija-flor,Sacola,Rosa,Girassol,Tulipa,Borrifador,Vasinho'],
+  ['Parque de diversões', 'Balão,Algodão-doce,Pipoca,Ingresso,Maçã do amor,Carrinho,Foguete,Máscara,Cata-vento,Argola,Alvo,Tambor,Cachorro-quente,Peixe dourado,Ursinho,Sorvete,Pirulito,Refrigerante'],
+  ['Acampamento', 'Barraquinha,Marshmallow,Saco de dormir,Cantil,Mapa,Coruja,Vagalume,Pinha,Telescópio,Corda,Repelente,Caneca,Esquilo,Lenha,Mochila,Lanterna,Bússola,Binóculo'],
 ].map(([name, kinds]) => ({ name, kinds: kinds.split(',') }));
