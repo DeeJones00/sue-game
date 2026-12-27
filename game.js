@@ -2,6 +2,8 @@ const $ = s => document.querySelector(s);
 const KEY = 'cantinho-2', V = 12; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
+if (!save.places && save.level >= 50) { save.level = 50; save.mid = null; } // até a versão 17, da fase 51 em diante os cômodos se repetiam: agora são lugares novos
+save.places = ROOMS.length;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 
 /* iPhone: sem zoom de dois toques/pinça e sem menu ao segurar */
@@ -55,14 +57,15 @@ const picture = (id, w, h) => `<image href="${spriteUrl(id)}" x="${-w / 2}" y="$
 const fit = (id, s) => { const [w, h, , size] = SPRITES[id], z = s / Math.max(...size); return picture(id, w * z, h * z); };
 
 /* tela inicial */
+const over = () => save.level >= TOTAL; // já arrumou tudo o que existe
 const roomDone = r => save.level >= (r + 1) * PER_ROOM;
 function show(id) { for (const m of ['home', 'house', 'play']) $('#' + m).hidden = m !== id; closePanel(); $('#gear').hidden = id === 'house'; }
 function home() {
   level = lesson = null; opening++; show('home');
   const r = roomOf(save.level);
   $('#hero').style.backgroundImage = `url(rooms/${r}-ok.webp)`;
-  $('#start').textContent = `Fase ${save.level + 1}`;
-  $('#next b').textContent = ROOMS[r].name; $('#next i').style.setProperty('--p', save.level % PER_ROOM / PER_ROOM * 100 + '%');
+  $('#start').textContent = `Fase ${save.level + 1}`; $('#start').hidden = over(); $('#tour').classList.toggle('yellow', over());
+  $('#next i').hidden = over();   $('#next b').textContent = over() ? 'Tudo arrumado! Novos lugares em breve' : ROOMS[r].name; $('#next i').style.setProperty('--p', over() ? '100%' : save.level % PER_ROOM / PER_ROOM * 100 + '%');
 }
 $('#cat').onclick = e => meow(e.currentTarget);
 $('#panel img').onclick = e => meow(e.currentTarget);
@@ -84,7 +87,7 @@ function house(i = roomOf(save.level)) {
   visit(i, false);
 }
 function visit(i, glide = true) {
-  const s = roomState(i), current = roomOf(save.level) === i, b = $('#enter'); inside = i;
+  const s = roomState(i), current = !over() && roomOf(save.level) === i, b = $('#enter'); inside = i;
   $('#card h2').textContent = ROOMS[i].name;
   $('#card p').textContent = s === 'ok' ? 'Tudo arrumado ✓' : s === 'now' ? `${save.level - i * PER_ROOM} de ${PER_ROOM} fases` : `Trancado. Arrume antes: ${ROOMS[i - 1].name}`;
   b.hidden = s === 'lock'; b.textContent = current ? `Jogar fase ${save.level + 1}` : 'Jogar de novo';
@@ -337,7 +340,7 @@ function idle() { // nas duas primeiras fases, quem fica parado recebe uma mãoz
   }, 8000);
 }
 document.addEventListener('pointerdown', idle, true); document.addEventListener('pointerup', idle, true);
-$('#skip').onclick = () => { const { back, n, step } = lesson, more = back && !n && step === LESSONS[0].length - 1; learned(); changed(); drawHud(); sfx.pop(); if (more) open(1, false, true); else if (back) open(save.level); };
+$('#skip').onclick = () => { const { back, n, step } = lesson, more = back && !n && step === LESSONS[0].length - 1; learned(); changed(); drawHud(); sfx.pop(); if (more) open(1, false, true); else if (back) over() ? home() : open(save.level); };
 
 /* janelas */
 function panel(title, text, buttons, low, cat) {
@@ -362,8 +365,8 @@ function check() {
     $('#hud').innerHTML = '';
     $('#pile').innerHTML = `<image href="rooms/${level.room}-ok.webp" width="${SCENE.w}" height="${SCENE.h}"/>`; $('#pile').animate([{ opacity: 0 }, { opacity: 1 }], 600);
     for (let i = 0; i < 7; i++) sparkle(100 + Math.random() * 530, 480 + Math.random() * 580, 10);
-    const end = first && save.level % PER_ROOM === 0, all = end && save.level === ROOMS.length * PER_ROOM;
-    panel(all ? 'Casa arrumada!' : end ? 'Cômodo arrumado!' : 'Muito bem!', all ? 'Todos os cômodos estão em ordem. Agora vêm novas bagunças!' : end && save.level < ROOMS.length * PER_ROOM ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [['Próxima fase', () => open(demo ? save.level : n + 1), true], ['Ver a casa', () => house()]], true, 'gato-feliz');
+    const end = first && save.level % PER_ROOM === 0, all = end && over(), next = demo ? save.level : n + 1;
+    panel(all ? 'Casa arrumada!' : end ? 'Cômodo arrumado!' : 'Muito bem!', all ? 'Todos os lugares estão em ordem. Novos lugares em breve!' : end ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [...(next < TOTAL ? [['Próxima fase', () => open(next), true]] : []), ['Ver a casa', () => house(), next >= TOTAL]], true, 'gato-feliz');
   } else if (stuck(level, st)) {
     sfx.no();
     panel('Bandeja cheia!', past.length && uses.undo ? 'Volte algumas jogadas ou comece de novo.' : 'Estude a pilha e tente outra ordem.', [...(past.length && uses.undo ? [[`Voltar 3 jogadas (${uses.undo})`, () => { closePanel(); undo(3); }, true]] : []), ['Recomeçar fase', () => open(n, !demo, demo)]], false, 'gato-julgando');

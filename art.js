@@ -10,4 +10,10 @@ const ROOMS = [
   ['Natal', 'Gatinho,Pinheiro,Presente,Estrela,Boneco de neve,Sino,Biscoito,Bala,Floco de neve,Trenó,Laço,Pirulito,Meia de Natal,Guirlanda,Festão,Bola de Natal,Gorro,Rena'],
   ['Piquenique', 'Maçã,Banana,Melancia,Morango,Uva,Pizza,Hambúrguer,Sanduíche,Cupcake,Rosquinha,Sorvete,Suco,Refrigerante,Cesta,Guardanapo,Prato,Garrafa,Abacaxi,Formiga'],
   ['Praia', 'Concha,Guarda-sol,Óculos de sol,Biquíni,Bermuda,Caranguejo,Coral,Boia,Snorkel,Pipa,Bola,Coco,Drinque,Chinelo,Toalha,Protetor solar,Prancha,Estrela-do-mar'],
+  // capítulo 2: a casinha dos fundos e a estufa
+  ['Quarto do gato', 'Gatinho,Novelo,Almofada,Manta,Caixa,Arranhador,Ratinho,Sachê,Ração,Tigela,Peixinho,Caminha,Bolinha,Varinha,Coleira,Escova de pelo,Atum,Caixa de areia'],
+  ['Sótão', 'Baú,Máquina de costura,Gramofone,Globo de neve,Cartola,Lampião,Retrato,Máquina de escrever,Candelabro,Ampulheta,Cartas,Chave,Binóculo,Bússola,Cavalinho,Pião,Livro,Maleta'],
+  ['Lavanderia', 'Cesto de roupa,Pregador,Ferro de passar,Amaciante,Sabão em pó,Vassoura,Pá de lixo,Borrifador,Avental,Lençol,Espanador,Meias,Camiseta,Calça,Toalha,Balde,Esponja,Cabide'],
+  ['Ateliê', 'Tinta,Pincel,Tela,Paleta,Argila,Carretel,Botão,Giz de cera,Cola,Fita adesiva,Aquarela,Origami,Busto,Alfineteiro,Novelo,Tesoura,Lápis,Régua'],
+  ['Estufa', 'Orquídea,Suculenta,Tulipa,Sementes,Adubo,Ancinho,Terrário,Planta carnívora,Bonsai,Abelha,Vasinho,Gnomo,Lagarta,Casa de passarinho,Regador,Borboleta,Cacto,Pá'],
 ].map(([name, kinds]) => ({ name, kinds: kinds.split(',') }));

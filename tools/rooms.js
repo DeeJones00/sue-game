@@ -205,6 +205,10 @@ const mid = (f, x, y, w, d, ...a) => f(x + w / 2, y + d / 2, Math.min(w, d) / 2,
 const lounge = (x, y, c1, c2, wd) => [sofa(x, y, 170, 88, c1), arm(x - 104, y + 84, 86, 90, 1, c2), desk(x + 14, y + 122, 124, 78, 42, wd, { nx: 2, ny: 2, eL: [.5], eR: [.5] })]; // sofá, poltrona e mesa de centro
 const dine = (x, y, q, col, seats, n = 5) => [round(x, y, q, 62, col, n, 44), ...[[0, -98], [98, 0], [0, 98]].map(([a, b], i) => stool(x + a, y + b, 21, 42, dark(col, .12), seats[i % seats.length]))]; // mesa redonda com bancos
 
+// Lugares dos capítulos 2 em diante: um arquivo por lugar em tools/places/ (NN-nome.js), que recebe estas mesmas peças; K.MAP diz se é o desenho para o mapa
+const KIT = { DEFS, DOOR, FAR, R, W, area, arm, at, bed, behind, bookcase, books, box, brick, bush, c, cab, cabinet, cart, chair, chest, clip, cloth, cloths, cooler, covers, crate, cyl, desk, dine, drawers, dz, el, fence, flat, floorSpots, front, grid, hang, has, heart, hooks, item, jamb, legs, lite, ln, log, lounge, lounger, lowL, lowR, mapShell, mat, mid, mirrorArt, mix, nail, onF, onL, onR, only, pic, places, plaid, planter, poly, pot, pouf, pt, r, rail, rock, round, rug, scene, scenery, shade, shadow, shelf, shell, sofa, spot, steps, stool, stripes, stump, table, tiles, times, towel, tree, tub, tuft, wallAt, wallTiles, wide, win, windowArt, wood, get MAP() { return MAP; } };
+const PLACES_JS = require('fs').readdirSync(__dirname + '/places').filter(f => f.endsWith('.js')).sort().map(f => require('./places/' + f));
+
 // cada cenário: fundo + peças + objetos guardados [código, x, y, z, tamanho]
 const make = () => [
   scene(shell('#f7b3ad', '#e9948f', wood('#d98a55'), stripes('#ffffff', .1)), mat(108, 212, 190, 110, '#5fb7b0', '#c9ece2') + mat(290, 400, 200, 130, '#f08fa8', '#ffe1e6'), [ // Quarto
@@ -368,6 +372,7 @@ const make = () => [
     lounger(600, 512, 62, 146, '#3f8fdc'), lounger(716, 516, 62, 146, '#ffb03a'), round(690, 700, 26, 40, '#fff6e6', 1, 44), item(300, 588, 1, 94, 74, 36, desk(300, 588, 94, 74, 36, '#c98247').svg, [...grid(300, 588, 36, 94, 74, 2, 1, 42), ...cloths([300, 588, 94, 74], 35, [.5])]), cloth(424, 580, 142, 94, towel(142, 94, '#ff6f8f', '#fff6e6'), 3, 2, 48),
     crate(430, 712, 76, 64, 40, '#e8bd7c', { eL: [.5], eR: [.5] }), rock(596, 744, 28, 32), log(556, 800, 110, 34, 28, 2), cooler(738, 752, 74, 56, '#3fb0b8'), rock(822, 490, 26, 30, '#c2b8ae'),
     ], [['boia-0-l', 198, 145, 1], ['bola-1-r', 240, 296, 0], ['oculosol-0-l', 276, 128, 42], ['concha-3-r', 198, 219, 1], ['caranguejo-1-r', 260, 440, 0], ['coco-1-r', 97, 217, 38], ['chinelo-3-r', 421, 516, 1], ['drinque-0-l', 216, 44, 82], ['snorkel-0-l', 514, 318, 34], ['coral-1-r', 320, 546, 19]]),
+  ...PLACES_JS.map(f => f(KIT)),
 ];
 const rooms = MODE => { MAP = MODE; const out = make(); const f = front(); MAP = null; return out.map(q => ({ ...q, front: f })); };
 module.exports = Object.assign(rooms(null), { pt, map: rooms, R, W, HGT, X0, Y0, DEFS, art: { poly, box, cyl, onF, onL, onR, r, c, el, ln, flat, times, bush, shadow, clip, lite, dark, legs, lowL } });

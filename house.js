@@ -15,6 +15,8 @@ const Land = (() => {
     const W = view.clientWidth, H = view.clientHeight;
     cam.z = clamp(cam.z, minZ(), MAX);
     cam.x = clamp(cam.x, edge.l, edge.r); cam.y = clamp(cam.y, edge.t, edge.b + low / 2 / cam.z);
+    const hi = Math.min(...Y) + (H / 2 - 60) / cam.z, lo = Math.max(...Y) + 120 - (H / 2 - low - 14) / cam.z;
+    if (lo < hi) cam.y = clamp(cam.y, lo, hi); // de longe, com tudo cabendo, nada fica atrás da ficha
     cam.x = clamp(cam.x, F.x + W / 2 / cam.z, F.x + F.w - W / 2 / cam.z);
     cam.y = clamp(cam.y, F.y + H / 2 / cam.z, F.y + F.h - H / 2 / cam.z);
     layer.style.transform = `translate(${W / 2 - (cam.x - F.x) * cam.z}px,${H / 2 - (cam.y - F.y) * cam.z}px) scale(${cam.z / S})`;
@@ -25,8 +27,8 @@ const Land = (() => {
     const img = (src, x, y, w, h, cls = '') => `<img class="${cls}" alt="" draggable="false" src="${src}" style="left:${(x - F.x) * S}px;top:${(y - F.y) * S}px;width:${w * S}px;height:${h * S}px">`;
     const [my, mh] = LAND.mid; let html = img('house/land4.webp', F.x, F.y, F.w, my - F.y + 1) + img('house/land5.webp', F.x, my + mh - 1, F.w, F.y + F.h - my - mh + 1), names = '';
     for (let i = 0; i < 4; i++) html += img(`house/land${i}.webp`, F.x + i % 2 * F.w / 2, my + (i >> 1) * mh / 2, F.w / 2 + 1, mh / 2 + 1);
-    for (const [n, i] of LAND.order.entries()) {
-      if (n === 3) html += img('house/hall.webp', ...LAND.hall);
+    for (const i of LAND.order) { // -1: o corredor
+      if (i < 0) { html += img('house/hall.webp', ...LAND.hall); continue; }
       const [x, y] = LAND.rooms[i];
       html += img(`house/${i}-${{ ok: 'ok', now: 'mess', lock: 'lock' }[state(i)]}.webp`, x + B[0], y + B[1], B[2], B[3]);
       if (i === home) { const [a, b] = spot(i, side * .4, side * .86); html += img('sprites/gato-0-l.webp', a - 42, b - 84, 84, 108, 'pet'); }

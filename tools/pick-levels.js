@@ -1,9 +1,9 @@
 // Escolhe as fases e grava seeds.js. Para cada fase, simula 40 partidas de um jogador atento: pega o que as caixas
 // pedem ou, se não houver, o que libera na hora algo pedido. Quanto mais ele perde, mais a fase exige planejar.
-// Uso: node tools/pick-levels.js
+// Uso: node tools/pick-levels.js [primeira fase: as anteriores ficam como estão]
 const fs = require('fs'), root = require('path').join(__dirname, '..'), read = f => fs.readFileSync(`${root}/${f}`, 'utf8');
-const g = new Function(`const self = {}, SEEDS = [];${read('sprites.js')};const { SPRITES, KINDS, PX } = self;${read('spots.js')};${read('art.js')};${read('core.js')};return { rng, trySeed, start, take, won, isFree, wanted, suggest }`)();
-const LEVELS = 150, TRIES = 120, GAMES = 40;
+const g = new Function(`const self = {}, SEEDS = [];${read('sprites.js')};const { SPRITES, KINDS, PX } = self;${read('spots.js')};${read('art.js')};${read('core.js')};return { TOTAL, rng, trySeed, start, take, won, isFree, wanted, suggest }`)();
+const FROM = +process.argv[2] || 0,  TRIES = 120, GAMES = 40;
 const goal = n => n === 0 ? .1 : n === 1 ? .3 : n === 2 ? .45 : n < 5 ? .6 : n < 15 ? .75 : .85; // quanto o jogador atento deve perder
 
 function plays(L, rand, attentive) {
@@ -27,12 +27,12 @@ function pick(n) {
   const s = g.start(best.L); let max = 0; while (!g.won(s)) { g.take(best.L, s, g.suggest(best.L, s)); max = Math.max(max, s.tray.length); }
   return [best.t, [n + 1, best.L.items.length, best.L.baskets.length, best.L.covers.filter(c => c.length).length, max, Math.round(best.lost * 100), Math.round(rash / GAMES * 100), solved]];
 }
-const { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
-if (!isMainThread) { for (let n = workerData; n < LEVELS; n += 4) parentPort.postMessage([n, pick(n)]); return; }
+const LEVELS = g.TOTAL, { Worker, isMainThread, parentPort, workerData } = require('worker_threads');
+if (!isMainThread) { for (let n = FROM + workerData; n < LEVELS; n += 4) parentPort.postMessage([n, pick(n)]); return; }
 const all = [];
-Promise.all([0, 1, 2, 3].map(k => new Promise((ok, no) => new Worker(__filename, { workerData: k }).on('message', ([n, r]) => all[n] = r).on('error', no).on('exit', ok)))).then(() => {
-const seeds = all.map(a => a[0]), report = all.map(a => a[1]);
+Promise.all([0, 1, 2, 3].map(k => new Promise((ok, no) => new Worker(__filename, { workerData: k, argv: [FROM] }).on('message', ([n, r]) => all[n] = r).on('error', no).on('exit', ok)))).then(() => {
+const seeds = [...FROM ? new Function('const self = {};' + read('seeds.js') + ';return self.SEEDS')().slice(0, FROM) : [], ...all.slice(FROM).map(a => a[0])], report = all.slice(FROM).map(a => a[1]);
 fs.writeFileSync(root + '/seeds.js', '// Gerado por tools/pick-levels.js\nself.SEEDS = ' + JSON.stringify(seeds) + ';\n');
-console.log('fase objetos caixas cobertos bandeja atento_perde% apressado_perde%'); report.filter((_, i) => i < 12 || i % 15 === 0).forEach(r => console.log(r.join('\t')));
-const late = report.slice(5).map(r => r[5]); console.log('fases 6+: mínimo', Math.min(...late), 'média', Math.round(late.reduce((a, b) => a + b) / late.length));
+console.log('fase objetos caixas cobertos bandeja atento_perde% apressado_perde%'); report.filter((_, i) => FROM || i < 12 || i % 15 === 0).forEach(r => console.log(r.join('\t')));
+const late = report.slice(FROM ? 0 : 5).map(r => r[5]); console.log('fases 6+: mínimo', Math.min(...late), 'média', Math.round(late.reduce((a, b) => a + b) / late.length));
 });
