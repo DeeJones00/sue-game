@@ -47,7 +47,7 @@ async function meow(el) {
     s.connect(g).connect(ac.destination); s.start(); meow.count = (meow.count || 0) + 1;
   } catch { }
 }
-const onCat = (room, x, y) => { const c = LAND.cats[room]; return !!c && Math.hypot(c[0] - x, c[1] - y) < c[2]; }; // gatinho desenhado no cômodo arrumado (medidas do cenário)
+const onCat = (room, x, y) => LAND.cats[room].some(c => Math.hypot(c[0] - x, c[1] - y) < c[2]); // gatinhos desenhados no cômodo arrumado (medidas do cenário)
 
 /* imagens */
 const loaded = {};

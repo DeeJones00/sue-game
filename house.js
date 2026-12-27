@@ -4,14 +4,14 @@ const Land = (() => {
   const S = Math.min(1, 1.5 / devicePixelRatio), MAX = 2; // S: tamanho em que o mapa é montado (o mesmo das imagens, para não gastar memória à toa)
   const cam = { x: 0, y: 0, z: 1 }; // ponto do mapa no centro da tela e aproximação
   const minZ = () => Math.max(view.clientWidth / F.w, view.clientHeight / F.h), clamp = (n, a, b) => Math.min(b, Math.max(a, n));
-  let run = 0, map, F, first, mids, edge; // mapa aberto, o quadro dele, o número do primeiro lugar
+  let run = 0, map, F, first, mids, edge, ends; // mapa aberto, o quadro dele, o número do primeiro lugar, meios e limites
   const point = (x, y) => [at[0] + ax[0] * x + ay[0] * y, at[1] + ax[1] * x + ay[1] * y];
   const spot = (i, x, y) => point(x, y).map((n, j) => n + map.rooms[i - first][j]);
   const mapOf = i => maps.findLast(m => i >= m.first);
   function pick(m) {
     map = m; F = m.frame; first = m.first; mids = m.rooms.map((_, i) => spot(first + i, side / 2, side / 2));
     const X = mids.map(p => p[0]), Y = mids.map(p => p[1]);
-    edge = { l: Math.min(...X) - 300, r: Math.max(...X) + 300, t: Math.min(...Y) - 600, b: Math.max(...Y) + 200 }; // o centro da tela nunca se perde longe dos lugares
+    ends = [Math.min(...Y), Math.max(...Y)]; edge = { l: Math.min(...X) - 300, r: Math.max(...X) + 300, t: Math.min(...Y) - 600, b: Math.max(...Y) + 200 }; // o centro da tela nunca se perde longe dos lugares
   }
   pick(maps[0]);
   let low = 0; // altura da ficha, que cobre a parte de baixo
@@ -20,7 +20,7 @@ const Land = (() => {
     const W = view.clientWidth, H = view.clientHeight;
     cam.z = clamp(cam.z, minZ(), MAX);
     cam.x = clamp(cam.x, edge.l, edge.r); cam.y = clamp(cam.y, edge.t, edge.b + low / 2 / cam.z);
-    const hi = Math.min(...Y) + (H / 2 - 60) / cam.z, lo = Math.max(...Y) + 120 - (H / 2 - low - 14) / cam.z;
+    const hi = ends[0] + (H / 2 - 60) / cam.z, lo = ends[1] + 120 - (H / 2 - low - 14) / cam.z;
     if (lo < hi) cam.y = clamp(cam.y, lo, hi); // de longe, com tudo cabendo, nada fica atrás da ficha
     cam.x = clamp(cam.x, F.x + W / 2 / cam.z, F.x + F.w - W / 2 / cam.z);
     cam.y = clamp(cam.y, F.y + H / 2 / cam.z, F.y + F.h - H / 2 / cam.z);
