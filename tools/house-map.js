@@ -8,7 +8,7 @@ const AX = -1290, SOT = 110, C = 110, W = H + C, X2 = R + C, X3 = X2 + R; // cor
 // Cada cômodo: [x, y, { L/R: parede externa alta, dl/dr: porta na parede baixa, fx/fy: frente da casa }]
 const PLACES = [[0, R, { L: 1 }], [X3, R, { fx: 1, dl: 1 }], [0, 2 * R, { L: 1, fy: 1 }], [X2, R, { dl: 1 }], [X2, 0, { R: 1, dl: 1 }], [X2, 2 * R, { dr: 1 }], [0, 0, { L: 1, R: 1 }], [X3, 0, { R: 1, fx: 1, dl: 1 }], [X3 + 24, 2 * R + 24, {}], [W + 178, 330, {}],
   // capítulo 2: casinha dos fundos (o sótão fica num piso mais alto, SOT, subindo a escada) e estufa no jardim da frente
-  [AX, AX + R, { L: 1, fy: 1 }], [AX, AX, { L: 1, R: 1 }, SOT], [AX + R, AX + R, { dl: 1, dr: 1, fx: 1, fy: 1 }], [AX + R, AX, { R: 1, fx: 1 }], [530, H + 60, {}]];
+  [AX, AX + R, { L: 1, fy: 1 }], [AX, AX, { L: 1, R: 1 }, SOT], [AX + R, AX + R, { dl: 1, dr: 1, fx: 1, fy: 1 }], [AX + R, AX, { R: 1, fx: 1 }], [530, H + 150, {}]];
 const quad = (x, y, w, d, f, st, z = 0) => poly([pt(x, y, z), pt(x + w, y, z), pt(x + w, y + d, z), pt(x, y + d, z)], f, st);
 const conifer = (x, y, s) => el(x, y, 34 * s, 13 * s, '#3c7a35', 'none') + `<rect x="${x - 6 * s}" y="${y - 22 * s}" width="${12 * s}" height="${24 * s}" fill="#8a5230" stroke="#4b2d22" stroke-width="2"/>` + [[46, 0, '#2f9a48'], [39, -32, '#37a951'], [31, -62, '#43b85b'], [21, -90, '#55c869']].map(([w, d, f]) => `<path d="M${x} ${y + (d - 72) * s}Q${x + w * .4 * s} ${y + (d - 36) * s} ${x + w * s} ${y + (d - 16) * s}Q${x + w * .72 * s} ${y + (d - 4) * s} ${x + w * .5 * s} ${y + (d - 13) * s}Q${x + w * .25 * s} ${y + (d + 1) * s} ${x} ${y + (d - 9) * s}Q${x - w * .25 * s} ${y + (d + 1) * s} ${x - w * .5 * s} ${y + (d - 13) * s}Q${x - w * .72 * s} ${y + (d - 4) * s} ${x - w * s} ${y + (d - 16) * s}Q${x - w * .4 * s} ${y + (d - 36) * s} ${x} ${y + (d - 72) * s}Z" fill="${f}" stroke="#1d6636" stroke-width="2"/>` + ln(`M${x - w * .5 * s} ${y + (d - 24) * s}q${w * .2 * s} ${-3 * s} ${w * .32 * s} ${-14 * s}`, '#a5ec9a', 2.5)).join('');
 const roundTree = (x, y, s) => el(x, y, 36 * s, 14 * s, '#3c7a35', 'none') + `<path d="M${x - 8 * s} ${y}Q${x - 4 * s} ${y - 40 * s} ${x - 8 * s} ${y - 70 * s}H${x + 8 * s}Q${x + 4 * s} ${y - 40 * s} ${x + 9 * s} ${y}Z" fill="#a8653a" stroke="#5f3423" stroke-width="2"/>` + bush(x, y - 100 * s, 42 * s, '#5cb548');
@@ -42,21 +42,21 @@ function base() {
   s += quad(sx, -2600, 460, 7200, '#ffdf9b', '#d9b06a') + times(420, i => c(...pt(sx + 10 + (i * 71) % 430, -2500 + (i * 137) % 6800), 1.4, '#e3b35f')) + quad(sx + 445, -2600, 3600, 7200, '#ffffff', 'none') + quad(sx + 465, -2600, 3600, 7200, '#3fc6da', 'none') + quad(sx + 540, -2600, 3600, 7200, '#25a9c9', 'none')
     + times(260, i => { const [a, b] = pt(sx + 490 + (i * 143) % 1900, -1500 + (i * 171) % 5600); return ln(`M${a} ${b}q9 -6 18 0t18 0`, '#b9f0f5', 3); });
   // rua, calçada e cerca
-  const fy = H + 430;
+  const fy = H + 520;
   const x0 = -2500, len = sx - 60 - x0; // a rua termina no calçadão da praia
   s += quad(x0, fy + 20, len, 60, '#e9d9bd', '#b39f7f') + times(Math.floor(len / 60), i => ln(`M${pt(x0 + i * 60, fy + 20).join(' ')}L${pt(x0 + i * 60, fy + 80).join(' ')}`, '#c9b592', 2)) + quad(x0, fy + 80, len, 260, '#6d6f80', '#4c4d5c') + times(Math.floor(len / 110), i => quad(x0 + 40 + i * 110, fy + 200, 60, 9, '#fff4d8', 'none')) + quad(x0, fy + 340, len, 60, '#e9d9bd', '#b39f7f') + quad(sx - 60, fy + 20, 60, 2600, '#e9d9bd', '#b39f7f');
   // bosque em volta: atrás da casa e do outro lado da rua
   s += Array.from({ length: 90 }, (_, i) => [FRAME.x + (i * 613) % FRAME.w, FRAME.y + 60 + (i * 389) % (FRAME.h - 60), i]).filter(([a, b]) => { const u = (a - 260) / .866, v = (b - 440) * 2, x = (u + v) / 2, y = (v - u) / 2; return !(Math.abs(a - 260) < 760 && b > -1500 && b < 160) && x < sx - 130 && (y > fy + 470 || x + y < -1050 || x < -900 && y < fy - 60); }).sort((p, q) => p[1] - q[1]).map(([a, b, i]) => (i % 3 ? conifer : roundTree)(a, b, 1.2 + i % 4 * .1)).join('');
   // caminho de pedra e fonte
   const stone = (x, y, w, d) => quad(x, y, w, d, '#d8cdb8', '#a3957c') + times(Math.floor(w / 34) * Math.floor(d / 34), i => { const n = Math.floor(w / 34); return quad(x + (i % n) * 34 + 2, y + (i / n | 0) * 34 + 2, 30, 30, i % 3 ? '#e8dfcc' : '#d9cdb6', '#b5a78c'); });
-  s += stone(R + C / 2 - 36, H + 60, 72, 370) + onF(R + C / 2, H + 205, 0, `<circle r="112" fill="#d8cdb8" stroke="#a3957c" stroke-width="3"/><circle r="100" fill="#e8dfcc"/>`);
+  s += stone(R + C / 2 - 36, H + 60, 72, 460) + onF(R + C / 2, H + 205, 0, `<circle r="112" fill="#d8cdb8" stroke="#a3957c" stroke-width="3"/><circle r="100" fill="#e8dfcc"/>`);
   { const X = R + C / 2, Y = H + 205, [a, b] = pt(X, Y); s += cyl(X, Y, 0, 66, 24, '#cfd4de') + el(a, b - 24, 68, 38, '#4cc4e8', '#7d8698') + el(a - 14, b - 30, 30, 9, '#a5e9f7', 'none') + cyl(X, Y, 22, 9, 32, '#dfe3ea') + cyl(X, Y, 54, 30, 9, '#cfd4de') + el(a, b - 63, 30, 16, '#6fd6f0', '#7d8698') + ln(`M${a} ${b - 66}v-26M${a} ${b - 88}q-20 0 -24 24M${a} ${b - 88}q20 0 24 24M${a - 34} ${b - 58}q-10 8 -10 28M${a + 34} ${b - 58}q10 8 10 28`, '#d5f6fc', 4); }
   // canteiros
   const bed = (x, y, w, d) => shadow(x, y, w, d) + box(x, y, 0, w, d, 20, '#b06a3c') + times(Math.floor(w * d / 420), i => { const [a, b] = pt(x + 10 + (i * 29) % (w - 18), y + 10 + (i * 17) % (d - 16), 22); return bush(a, b, 9, '#4fae45') + c(a, b - 9, 5, ['#ff6f8f', '#ffd44d', '#ffffff', '#b98cf0'][i % 4]) + c(a, b - 9, 1.8, '#f59a1e'); });
   s += bed(30, H + 60, 150, 44) + bed(30, H + 250, 150, 44);
   // caminho de pedras até a casinha dos fundos, e ela
   s += times(27, i => { const t = i / 26 * 3, k = Math.min(2, t | 0), f = t - k, P = [[230, H + 178], [-170, H + 178], [-430, -40], [-700, AX + 2 * R + 60]], x = P[k][0] + (P[k + 1][0] - P[k][0]) * f, y = P[k][1] + (P[k + 1][1] - P[k][1]) * f; return onF(x + (i % 2) * 16, y, 0, `<ellipse rx="27" ry="23" fill="#d8cdb8" stroke="#a3957c" stroke-width="3"/><ellipse cx="-4" cy="-4" rx="19" ry="15" fill="#e8dfcc"/>`); });
-  s += cottage() + bed(AX + 20, AX + 2 * R + 26, 200, 44) + bed(AX + 2 * R + 26, AX + 20, 44, 200);
+  s += cottage() + bed(AX + 20, AX + 2 * R + 70, 200, 44) + bed(AX + 2 * R + 70, AX + 20, 44, 200);
   // árvores do fundo: vêm antes do telhado, que as cobre
   s += [[-180, 102], [765, 147], [-380, 180], [965, 245], [-570, 275], [1155, 345], [-750, 390], [1335, 440]].map(([x, y], i) => (i % 3 ? conifer : roundTree)(x, y, 1.3)).join('');
   // paredes externas, telhado, chaminé e janelinha
