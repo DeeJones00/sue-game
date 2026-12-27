@@ -20,6 +20,8 @@ const Land = (() => {
     const W = view.clientWidth, H = view.clientHeight;
     cam.z = clamp(cam.z, minZ(), MAX);
     cam.x = clamp(cam.x, edge.l, edge.r); cam.y = clamp(cam.y, edge.t, edge.b + low / 2 / cam.z);
+    const hi = Math.min(...Y) + (H / 2 - 60) / cam.z, lo = Math.max(...Y) + 120 - (H / 2 - low - 14) / cam.z;
+    if (lo < hi) cam.y = clamp(cam.y, lo, hi); // de longe, com tudo cabendo, nada fica atrás da ficha
     cam.x = clamp(cam.x, F.x + W / 2 / cam.z, F.x + F.w - W / 2 / cam.z);
     cam.y = clamp(cam.y, F.y + H / 2 / cam.z, F.y + F.h - H / 2 / cam.z);
     layer.style.transform = `translate(${W / 2 - (cam.x - F.x) * cam.z}px,${H / 2 - (cam.y - F.y) * cam.z}px) scale(${cam.z / S})`;
