@@ -65,7 +65,7 @@ function home() {
   const r = roomOf(save.level);
   $('#hero').style.backgroundImage = `url(rooms/${r}-ok.webp)`;
   $('#start').textContent = `Fase ${save.level + 1}`; $('#start').hidden = over(); $('#tour').classList.toggle('yellow', over());
-  $('#next b').textContent = over() ? 'Tudo arrumado! Novos lugares em breve' : ROOMS[r].name; $('#next i').style.setProperty('--p', over() ? '100%' : save.level % PER_ROOM / PER_ROOM * 100 + '%');
+  $('#next i').hidden = over();   $('#next b').textContent = over() ? 'Tudo arrumado! Novos lugares em breve' : ROOMS[r].name; $('#next i').style.setProperty('--p', over() ? '100%' : save.level % PER_ROOM / PER_ROOM * 100 + '%');
 }
 $('#cat').onclick = e => meow(e.currentTarget);
 $('#panel img').onclick = e => meow(e.currentTarget);
