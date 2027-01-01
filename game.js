@@ -1,8 +1,9 @@
 const $ = s => document.querySelector(s);
-const KEY = 'cantinho-2', V = 12; // V muda quando a criação das fases muda
+const KEY = 'cantinho-2', V = 13; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 if (!save.places && save.level >= 50) { save.level = 50; save.mid = null; } // até a versão 17, da fase 51 em diante os cômodos se repetiam: agora são lugares novos
+if (save.mid && save.mid.v === 12 && save.mid.n !== 62) save.mid.v = V; // a versão 20 só trocou a fase 63: as outras continuam de onde pararam
 save.places = ROOMS.length;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 
