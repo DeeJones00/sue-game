@@ -375,4 +375,4 @@ const make = () => [
   ...PLACES_JS.map(f => f(KIT)),
 ];
 const rooms = MODE => { MAP = MODE; const out = make(); const f = front(); MAP = null; return out.map(q => ({ ...q, front: f })); };
-module.exports = Object.assign(rooms(null), { pt, map: rooms, R, W, HGT, X0, Y0, DEFS, art: { poly, box, cyl, onF, onL, onR, r, c, el, ln, flat, times, bush, shadow, clip, lite, dark, legs, lowL } });
+module.exports = Object.assign(rooms(null), { pt, map: rooms, R, W, HGT, X0, Y0, DEFS, art: { poly, box, cyl, onF, onL, onR, r, c, el, ln, flat, times, bush, shadow, clip, lite, dark, mix, legs, lowL } });

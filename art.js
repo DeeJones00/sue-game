@@ -34,4 +34,10 @@ const ROOMS = [
   ['Pet shop', 'Papagaio,Hamster,Tartaruga,Aquário,Osso,Casinha,Caixa de transporte,Xampu pet,Roupinha,Camaleão,Petiscos,Cordinha,Poodle,Gatinho,Cachorrinho,Coelho,Ração,Coleira'],
   ['Salão de beleza', 'Secador,Chapinha,Esmalte,Bobes,Xampu,Tiara,Sombra,Blush,Peruca,Laquê,Touca,Lixa,Pincel de blush,Batom,Pente,Tesoura,Toalha,Perfume'],
   ['Loja de brinquedos', 'Robô,Dinossauro,Trenzinho,Blocos,Ioiô,Aviãozinho,Barquinho,Patinete,Xilofone,Mola,Matrioska,Caixa surpresa,Unicórnio,Ursinho,Boneca,Bola,Pião,Cubo mágico'],
+  // capítulo 6: a ilha
+  ['Barco pirata', 'Luneta,Tapa-olho,Gancho,Moedas,Canhão,Bandeira pirata,Espada,Âncora,Timão,Mensagem na garrafa,Chapéu pirata,Caveira,Macaquinho,Papagaio,Mapa,Corda,Baú,Bússola'],
+  ['Fundo do mar', 'Polvo,Baleia,Tubarão,Cavalo-marinho,Água-viva,Peixe-palhaço,Lagosta,Pérola,Tridente,Escafandro,Submarino,Sereia,Baiacu,Concha,Coral,Estrela-do-mar,Âncora,Mensagem na garrafa'],
+  ['Sorveteria na praia', 'Picolé,Milk-shake,Sundae,Casquinha,Banana split,Calda,Granulado,Boleador,Pote de sorvete,Açaí,Raspadinha,Cereja,Gaivota,Sorvete,Morango,Coco,Óculos de sol,Abacaxi'],
+  ['Farol', 'Farolzinho,Remo,Rede de pesca,Vara de pescar,Isca,Colete,Capa de chuva,Galocha,Quepe,Barco na garrafa,Bote,Pelicano,Foca,Lampião,Binóculo,Caneca,Boia,Luneta'],
+  ['Vale dos dinossauros', 'Tiranossauro,Tricerátops,Pterodáctilo,Braquiossauro,Estegossauro,Ovo de dino,Fóssil,Pegada,Âmbar,Vulcão,Samambaia,Mamute,Picareta,Osso,Lupa,Pincel,Cogumelo,Planta carnívora'],
 ].map(([name, kinds]) => ({ name, kinds: kinds.split(',') }));
