@@ -1,5 +1,5 @@
 // Ao publicar mudanças, aumente a versão aqui e em index.html (#version): é ela que atualiza o app instalado.
-const CACHE = 'cantinho-25';
+const CACHE = 'cantinho-26';
 importScripts('sprites.js');
 const FILES = ['./', 'index.html', 'style.css', 'sprites.js', 'seeds.js', 'spots.js', 'art.js', 'core.js', 'land.js', 'house.js', 'game.js', 'manifest.webmanifest', 'fonts/lilita-one.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', ...[1, 2, 3].map(k => `sounds/miado-${k}.mp3`), ...['corpo', 'rabo', 'cabeca', 'pisca', 'feliz', 'julgando', 'dormindo'].map(c => `cats/gato-${c}.webp`), 'house/hall.webp', 'house/tree0.webp', 'house/tree1.webp', ...['house', 'city', 'farm', 'town'].flatMap(d => [0, 1, 2, 3, 4, 5].map(k => `${d}/land${k}.webp`)),
   ...Array.from({ length: 30 }, (_, i) => [`rooms/${i}.webp`, `rooms/${i}-ok.webp`, ...['ok', 'mess', 'lock'].map(s => `${['house', 'house', 'house', 'city', 'farm', 'town'][i / 5 | 0]}/${i}-${s}.webp`)]).flat()];
