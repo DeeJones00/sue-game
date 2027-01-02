@@ -1,10 +1,10 @@
 const $ = s => document.querySelector(s);
-const KEY = 'cantinho-2', V = 14; // V muda quando a criação das fases muda
+const KEY = 'cantinho-2', V = 15; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 if (!save.places && save.level >= 50) { save.level = 50; save.mid = null; } // até a versão 17, da fase 51 em diante os cômodos se repetiam: agora são lugares novos
-const SWAPPED = { 12: [63, 68, 70, 72, 73, 80, 85, 86, 87, 89, 91, 92, 96, 97, 99, 100], 13: [68, 70, 72, 73, 80, 85, 86, 87, 89, 91, 92, 96, 97, 99, 100] }; // fases trocadas nas versões 20 e 21: as outras continuam de onde pararam
-if (save.mid && SWAPPED[save.mid.v] && !SWAPPED[save.mid.v].includes(save.mid.n + 1)) save.mid.v = V;
+const SWAPPED = { 13: [63], 14: [68, 70, 72, 73, 80, 85, 86, 87, 89, 91, 92, 96, 97, 99, 100], 15: [1, 16, 26, 36, 51, 76].flatMap(n => [n, n + 1, n + 2, n + 3, n + 4]) }; // fases que mudaram em cada V: as outras continuam de onde pararam
+if (save.mid && save.mid.v >= 12) { if (Object.keys(SWAPPED).some(v => v > save.mid.v && SWAPPED[v].includes(save.mid.n + 1))) save.mid = null; else save.mid.v = V; }
 save.places = ROOMS.length;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 
@@ -39,7 +39,17 @@ const sfx = {
 // miados: tocar no gatinho, em qualquer tela
 const fetchMeow = k => fetch(`sounds/miado-${k + 1}.mp3`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null), meows = [0, 1, 2].map(fetchMeow), voices = [];
 let lastMeow = -1;
+const calmo = matchMedia('(prefers-reduced-motion:reduce)').matches; // aparelho com “Reduzir movimento” ligado
+let dedo = [0, 0]; document.addEventListener('pointerdown', e => dedo = [e.clientX, e.clientY], true);
+function coracoes([x, y], n = 5) { // carinho na Uli
+  if (!calmo) for (let i = 0; i < n; i++) {
+    const h = document.createElement('div'), a = (i - (n - 1) / 2) * 20; h.className = 'coracao';
+    h.innerHTML = `<svg viewBox="-14 -14 28 28"><path d="M0 11C-20 -3 -9 -15 0 -6C9 -15 20 -3 0 11Z" fill="${['#ff5f7e', '#ff8fb0', '#ffb3c8'][i % 3]}" stroke="#a3234a" stroke-width="2"/></svg>`; document.body.append(h);
+    h.animate([{ transform: `translate(${x - 13}px,${y - 20}px) scale(.2)`, opacity: 0 }, { transform: `translate(${x - 13 + a * .6}px,${y - 62}px) scale(1.1) rotate(${a * .4}deg)`, opacity: 1, offset: .35 }, { transform: `translate(${x - 13 + a * 1.3}px,${y - 130 - i % 2 * 24}px) scale(.7) rotate(${-a * .4}deg)`, opacity: 0 }], { duration: 1000 + i * 90, easing: 'ease-out', fill: 'backwards' }).onfinish = () => h.remove();
+  }
+}
 async function meow(el) {
+  coracoes(dedo);
   el?.animate([{ transform: 'none' }, { transform: 'scale(1.08,.9)' }, { transform: 'scale(.95,1.08)' }, { transform: 'none' }], 320);
   unlock(); if (!save.sound || !ac) return;
   const k = lastMeow = (lastMeow + 1 + (Math.random() * 2 | 0)) % meows.length;
@@ -157,6 +167,7 @@ async function open(n, fresh, teach) { // teach: pediu “Como jogar”
   scene.innerHTML = `<image href="rooms/${L.room}.webp" width="${SCENE.w}" height="${SCENE.h}"/><g id="pile"></g><g id="marks"></g>`;
   svg.innerHTML = `${DEFS}<g id="hud"></g><g id="fx"></g>`;
   gliding++; cam.z = 1; drawPile(); layout();
+  if (!calmo) for (const g of $('#pile').children) g.lastElementChild.animate([{ transform: 'translateY(-46px) scale(.7)', opacity: 0 }, { transform: 'translateY(3px) scale(1.04,.95)', opacity: 1, offset: .75 }, { transform: 'none' }], { duration: 340, delay: Math.max(0, (level.items[g.dataset.i].y - 420) * .42), easing: 'ease-out', fill: 'backwards' }); // os objetos caem no cômodo, do fundo para a frente
   const intro = gliding; setTimeout(() => { if (intro === gliding && ticket === opening) glide(...home0(), NEAR, 900); }, 900); // mostra o cômodo todo e se aproxima
   idle(); if (teach || n === 0 && !save.taught || n === 1 && !save.helped) setTimeout(() => { if (ticket === opening && !won(st)) { lesson = { n, step: 0, back: demo }; coach(); } }, 1900);
   say(n && !save.walk ? 'Arraste para andar pelo cômodo. Com dois dedos, veja tudo' : '', 5000);
@@ -184,10 +195,23 @@ function drawHud(fresh) {
       <rect x="-54" y="-33" width="108" height="19" rx="6" fill="url(#gr)" stroke="#123a91" stroke-width="2.5"/><rect x="-47" y="-29" width="94" height="6" rx="2" fill="#0f3f9e"/><path d="M-48 -18H48" stroke="#8cc8ff" stroke-width="2" stroke-linecap="round"/>
       <path d="M-26 39V30Q-26 24 -20 24H20Q26 24 26 30V39Z" fill="#2f7bea" stroke="#1a5fd0" stroke-width="1.5"/><g transform="translate(0,1)">${label(b.kind)}</g><text y="36" font-size="13.5">${b.have}/${b.need}</text></g></g>`;
   }).join('') + `<g transform="translate(${MID},${TY()}) scale(${hs}) translate(-200,0)"><rect x="28" y="-21" width="344" height="43" rx="13" fill="#f6e9e4" stroke="#123a91" stroke-width="6"/><rect x="28" y="-21" width="344" height="43" rx="13" fill="none" stroke="${st.tray.length > 5 ? '#ff4f5e' : '#3f9bff'}" stroke-width="3"/>`
-    + Array.from({ length: TRAY_SIZE }, (_, i) => { const t = st.tray[i]; return `<g transform="translate(${56 + i * 48},0)"><rect x="-19" y="-17" width="38" height="35" rx="7" fill="#e6c9c5" stroke="#c9a3a2" stroke-width="1.5"/>${t === undefined ? '' : fit(level.items[t].id, 33)}</g>`; }).join('') + '</g>';
+    + Array.from({ length: TRAY_SIZE }, (_, i) => { const t = st.tray[i]; return `<g transform="translate(${56 + i * 48},0)"><g id="vaga${i}"><rect x="-19" y="-17" width="38" height="35" rx="7" fill="#e6c9c5" stroke="#c9a3a2" stroke-width="1.5"/>${t === undefined ? '' : fit(level.items[t].id, 33)}</g></g>`; }).join('') + '</g>';
   $('#undo').disabled = !past.length || !uses.undo; $('#hint').disabled = !uses.hint;
   $('#undo b').textContent = uses.undo; $('#hint b').textContent = uses.hint;
   if (fresh >= 0) $(`.bin[data-k="${fresh}"]`)?.animate([{ transform: 'translateY(-24px) scale(.7)', opacity: 0 }, { transform: 'translateY(4px) scale(1.05)', opacity: 1, offset: .7 }, { transform: 'none' }], 320);
+}
+function quica(k) { // a caixa (ou o lugar da bandeja) amassa quando recebe o objeto
+  const el = $(k); if (el && !calmo) el.animate([{ transform: 'none' }, { transform: 'translateY(4px) scale(1.07,.88)' }, { transform: 'translateY(-3px) scale(.97,1.06)' }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
+}
+function festa() { // confete saindo dos dois cantos de baixo
+  if (calmo) return;
+  const c = document.createElement('canvas'), X = c.getContext('2d'), W = c.width = innerWidth, H = c.height = innerHeight, cor = ['#ff5f7e', '#ffd44d', '#5fc8ff', '#7ddc6a', '#b98cf0', '#ffffff']; c.className = 'festa'; document.body.append(c);
+  const ps = Array.from({ length: 120 }, (_, i) => { const l = i % 2 ? 1 : -1; return { x: l < 0 ? -8 : W + 8, y: H * .7, u: -l * W * (.35 + Math.random() * 1.15), v: -H * (.55 + Math.random() * .85), a: Math.random() * 6, g: (Math.random() - .5) * 14, s: 5 + Math.random() * 6, f: cor[i % 6], t: i % 3 * .09 }; }), t0 = performance.now(); let t1 = t0;
+  requestAnimationFrame(function quadro(t) {
+    const dt = Math.min(.04, (t - t1) / 1000), T = (t - t0) / 1000; t1 = t; X.clearRect(0, 0, W, H);
+    for (const p of ps) { if (T < p.t) continue; p.u *= 1 - 1.5 * dt; p.v += (H * 1.25 - p.v * 1.1) * dt; p.x += p.u * dt; p.y += p.v * dt; p.a += p.g * dt; X.save(); X.globalAlpha = Math.min(1, Math.max(0, (3 - T) * 1.6)); X.translate(p.x, p.y); X.rotate(p.a); X.scale(1, Math.cos(p.a * 1.7)); X.fillStyle = p.f; X.fillRect(-p.s / 2, -p.s * .32, p.s, p.s * .64); X.restore(); }
+    T < 3 ? requestAnimationFrame(quadro) : c.remove();
+  });
 }
 const node = i => $(`#pile [data-i="${i}"]`);
 const wiggle = i => node(i)?.lastElementChild.animate([0, -10, 10, -6, 0].map(d => ({ transform: `rotate(${d}deg)` })), 330);
@@ -202,7 +226,7 @@ function sparkle(x, y, n = 8) {
 function fly(i, x, y, then) {
   const o = level.items[i], g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), current = level, [X, Y] = toHud(o.x, o.y), z = cam.z;
   g.innerHTML = picture(o.id, o.w, o.h); $('#fx').append(g);
-  g.animate([{ transform: `translate(${X}px,${Y}px) scale(${z})` }, { transform: `translate(${X + (x - X) * .3}px,${Y + (y - Y) * .3 - 20}px) scale(${z * 1.2})`, offset: .35 }, { transform: `translate(${x}px,${y}px) scale(.75)` }], { duration: 340, easing: 'ease-in-out' })
+  g.animate([{ transform: `translate(${X}px,${Y}px) scale(${z})` }, { transform: `translate(${X}px,${Y - 16}px) scale(${z * 1.22})`, offset: .22 }, { transform: `translate(${X + (x - X) * .62 + (X < MID ? -22 : 22)}px,${Y + (y - Y) * .62}px) scale(${z}) rotate(${X < MID ? -14 : 14}deg)`, offset: .62 }, { transform: `translate(${x}px,${y}px) scale(.7)` }], { duration: 380, easing: 'ease-in' })
     .onfinish = () => { g.remove(); if (level === current && $('#panel').hidden) then(); };
 }
 const remember = () => past.push({ st: clone(st), fill: uses.fill });
@@ -219,7 +243,7 @@ function tap(i) {
   const bin = to.basket >= 0; learn(bin ? 'bin' : 'tray');
   if (!isCat) bin ? sfx.pop() : sfx.tray();
   fly(i, bin ? BX(to.basket) : TX(to.tray), bin ? BY() - 20 : TY(), () => {
-    drawHud(to.full ? to.basket : -1);
+    drawHud(to.full ? to.basket : -1); if (!to.full) quica(bin ? `.bin[data-k="${to.basket}"]` : `#vaga${to.tray}`);
     if (to.full) { sfx.full(); sparkle(BX(to.basket), BY(), 10); }
     check();
   });
@@ -351,13 +375,13 @@ $('#skip').onclick = () => { const { back, n, step } = lesson, more = back && !n
 function panel(title, text, buttons, low, cat) {
   $('#panel img').hidden = !cat; if (cat) $('#panel img').src = `cats/${cat}.webp`;
   $('#panel h2').textContent = title; $('#panel p').textContent = text; $('#panel').classList.toggle('low', !!low);
-  $('#actions').replaceChildren(...buttons.map(([t, fn, yellow]) => { const b = document.createElement('button'); b.className = 'btn' + (yellow ? ' yellow' : ''); b.textContent = t; b.onclick = fn; return b; }));
+  $('#actions').replaceChildren(...buttons.map(([t, fn, yellow], i) => { const b = document.createElement('button'); b.style.setProperty('--n', i); b.className = 'btn' + (yellow ? ' yellow' : ''); b.textContent = t; b.onclick = fn; return b; }));
   $('#panel').hidden = false; $('#coach').hidden = true; point(); $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = true; say('');
 }
 function closePanel() { $('#panel').hidden = true; if (lesson) coach(); $('#gear').hidden = $('#undo').hidden = $('#hint').hidden = false; }
 function options() {
   const sound = [save.sound ? 'Som: ligado' : 'Som: desligado', () => { save.sound = !save.sound; persist(); if (!save.sound) hush(); unlock(); sfx.pop(); options(); }], how = ['Como jogar', () => open(0, false, true)];
-  panel('Opções', '', level ? [['Continuar', () => { closePanel(); drawHud(); check(); }, true], sound, how, ['Recomeçar fase', () => open(level.n, !demo, demo)], ['Ver o mapa', () => house()], ['Início', home]] : [sound, how, ['Fechar', closePanel, true]]);
+  panel('Opções', '', level ? [['Continuar', () => { closePanel(); drawHud(); check(); }, true], sound, how, ['Recomeçar fase', () => open(level.n, !demo, demo)], ['Ver o mapa', () => house()], ['Início', home]] : [sound, how, ['Fechar', closePanel, true]], false, 'gato-dormindo');
 }
 $('#gear').onclick = options;
 function check() {
@@ -369,7 +393,7 @@ function check() {
     const first = !demo && n === save.level; if (first) { save.level++; save.mid = null; } persist(); sfx.win(); glide(MID, SCENE.h, 1, 700);
     $('#hud').innerHTML = '';
     $('#pile').innerHTML = `<image href="rooms/${level.room}-ok.webp" width="${SCENE.w}" height="${SCENE.h}"/>`; $('#pile').animate([{ opacity: 0 }, { opacity: 1 }], 600);
-    for (let i = 0; i < 7; i++) sparkle(100 + Math.random() * 530, 480 + Math.random() * 580, 10);
+    festa(); for (let i = 0; i < 7; i++) sparkle(100 + Math.random() * 530, 480 + Math.random() * 580, 10);
     const end = first && save.level % PER_ROOM === 0, all = end && over(), next = demo ? save.level : n + 1;
     panel(all ? 'Tudo arrumado!' : end ? 'Cômodo arrumado!' : 'Muito bem!', all ? 'Todos os lugares estão em ordem. Novos lugares em breve!' : end ? `Você liberou: ${ROOMS[roomOf(save.level)].name}` : 'Tudo voltou para o lugar.', [...(next < TOTAL ? [['Próxima fase', () => open(next), true]] : []), ['Ver o mapa', () => house(), next >= TOTAL]], true, 'gato-feliz');
   } else if (stuck(level, st)) {

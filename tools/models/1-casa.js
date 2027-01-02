@@ -1,20 +1,11 @@
 // Objetos dos cômodos, modelados em 3D para tools/render3d.js. Cada um olha para +y (frente-esquerda da tela).
 // 'Nome na caixa': { id, v: [variações], make(k, v): apoiado; hang(k, v): pendurado na quina da frente de um móvel; wall(k, v): preso na parede }
 {
-  // gatinho da casa: Scottish Straight azul, atarracado, carão redondo e olhos de cobre
-  const PELO = '#8a8a9c', CLARO = '#b3b2c1', ESCURO = '#66647a';
-  const cara = (k, sono) => { const { group, oval, limb, tube, one } = PECAS(k), ear = s => group(limb([[0, 0, -2], [0, 0, 3.4], [0, 0, 7.4]], [5.8, 4.5, 1.7], PELO, { flat: .5, ref: [0, 1, 0] }), limb([[0, 1.7, 0], [0, 2, 3], [0, 1.6, 5.6]], [3.6, 2.7, 1], '#d3929f', { flat: .4, ref: [0, 1, 0], gloss: 0 })).ry(s * 20).at(s * 9.4, -.5, 9.4);
-    const eye = s => sono ? tube([[-3, 0, .4], [0, .8, -1.2], [3, 0, .4]], .62, '#3a3346', { gloss: 0 }).rz(-s * 24).at(s * 6.2, 10.6, .6) : group(oval(4.5, 1.6, 4.5, '#3a3346', { gloss: 0 }), oval(3.9, 1.7, 3.9, '#f3a02c', { gloss: 0, line: 0 }).at(0, .35, 0), oval(3, 1.5, 2.2, '#ffd05a', { gloss: 0, line: 0 }).at(0, .75, -1.3), oval(2, 1.2, 2.7, '#241d2e', { gloss: 0, line: 0 }).at(0, 1.3, 0), oval(1.15, .8, 1.15, '#fff', { gloss: 0, line: 0 }).at(-1.2, 2.1, 1.5), oval(.6, .5, .6, '#fff', { gloss: 0, line: 0 }).at(1.2, 2, -1.3)).rz(-s * 22).at(s * 6.3, 10.1, 1.2);
-    return group(one(group(oval(14.6, 12, 11.8, PELO), oval(6.5, 6, 5, PELO).at(-8.2, 3.5, -5), oval(6.5, 6, 5, PELO).at(8.2, 3.5, -5))), ear(-1), ear(1), one(group(oval(4.1, 3.2, 3.2, CLARO).at(-2.9, 11.2, -4.6), oval(4.1, 3.2, 3.2, CLARO).at(2.9, 11.2, -4.6), oval(3, 2.6, 2.2, CLARO).at(0, 10.4, -7.4))), oval(1.7, 1.2, 1.2, '#4b3b4c').at(0, 13.9, -2.4), eye(-1), eye(1),
-      [-1, 1].map(s => [0, 1, 2].map(i => tube([[s * 6, 13, -4 - i], [s * 11, 13.4, -3.2 - i * 1.9], [s * 16, 12, -3 - i * 2.9]], .27, '#fff', { gloss: 0, line: 0 })))); };
+  // a gatinha da casa, esculpida em 0-uli.js
   const gato = {
-    sentado: k => { const { group, oval, limb, lathe, one } = PECAS(k), pe = s => [limb([[s * 4.8, 6, 15], [s * 4.7, 9.4, 8], [s * 4.7, 10.4, 3]], [4.2, 3.7, 3.4], PELO), oval(4.1, 5, 2.9, CLARO).at(s * 4.8, 12.6, 2.9)];
-      return group(one(group(lathe([[0, 0], [11, 0], [13.4, 4], [13, 10], [10.6, 17], [8, 22], [0, 25]], PELO, { soft: 1, crease: 80 }), oval(5.6, 9, 7.4, PELO).at(-9.6, 1.5, 7.2), oval(5.6, 9, 7.4, PELO).at(9.6, 1.5, 7.2))), oval(6.6, 3.4, 6.4, CLARO).at(0, 7.4, 16), pe(-1), pe(1), limb([[6, -9, 3.6], [15, -5, 3.6], [17, 5, 3.6], [11, 13.5, 3.4], [2, 17, 3.2]], [3.4, 3.7, 3.7, 3.4, 2.6], ESCURO), cara(k).rx(9).at(0, 2.5, 30)).size(.93).rz(-38); },
-    dormindo: k => { const { group, oval, limb, one, frente } = PECAS(k);
-      return frente(group(one(group(oval(19, 15, 10, PELO).at(2, -2, 10), oval(10, 9, 8.6, PELO).at(12, 1, 8.6))), limb([[-4, 14, 3], [4, 13.4, 3], [10, 12.4, 2.8]], [3, 3.2, 3], CLARO), limb([[20, -3, 3.8], [21, 6, 3.8], [15, 14, 3.6], [7, 17.5, 3.4], [1, 18, 3.2]], [3.6, 3.8, 3.7, 3.4, 2.6], ESCURO), cara(k, 1).rx(12).ry(-7).size(.88).at(-8.5, 5.5, 12)).size(.95), -1); },
-    brincando: k => { const { group, oval, limb, ring, one } = PECAS(k), pata = (a, b, c) => [limb([a, b, c], [3.6, 3.3, 3], PELO), oval(3.7, 3.3, 3.7, CLARO).at(...c), oval(1.5, .8, 1.3, '#e79aa8', { gloss: 0 }).at(c[0], c[1] + 3, c[2])];
-      return group(limb([[17, -3, 5], [25, -4, 4], [29, 3, 3.4], [25, 9, 3.2]], [3.6, 3.7, 3.4, 2.6], ESCURO), one(group(limb([[-4, 0, 10], [6, 0, 10.4], [15, 0, 9.6]], [9, 10, 9.4], PELO))), oval(9.5, 6.5, 7, CLARO).at(6, 4.6, 12.4), pata([1, 1, 17], [2, 5, 23], [1, 10, 27]), pata([13, -1, 17], [17, 3, 22], [19, 8, 25]), pata([15, 6, 9], [19, 10, 11], [21, 14.5, 13]), pata([0, 7, 9], [2, 13, 8], [1, 17, 7]),
-        group(oval(6, 6, 6, '#f2647c'), [0, 60, 120].map(a => ring(5.9, .55, '#ffa3b0').at(0, 0, -.55).rx(70).rz(a))).at(9.4, 13.6, 25.6), cara(k).rx(12).ry(-16).size(.9).at(-12.5, 4.5, 15.5)).size(.77).rz(-28); },
+    sentado: k => ULI(k, 'sentada', { vista: [.17, 1.4, 1] }).size(.8).rz(-38),
+    dormindo: k => PECAS(k).frente(ULI(k, 'dormindo', { olhos: 'fechados', vista: [.3, 1.4, 1] }).size(.8), -1),
+    brincando: k => { const { group, oval, ring } = PECAS(k); return group(ULI(k, 'brincando', { vista: [.4, 1.35, 1] }), group(oval(6, 6, 6, '#f2647c'), [0, 60, 120].map(a => ring(5.9, .55, '#ffa3b0').at(0, 0, -.55).rx(70).rz(a))).at(9.4, 12.6, 25.6)).size(.72).rz(-28); },
   };
   const M = o => { for (const m of Object.values(o)) { const f = m.make; m.make = (k, v) => PECAS(k).chao(f(k, v)); } MODELS(o); }; // tudo o que fica apoiado encosta no chão
   M({

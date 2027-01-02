@@ -13,12 +13,12 @@ Sem anúncios, sem cronômetro, e funciona sem internet. O progresso fica salvo 
 - `tools/rooms.js`: cenários e móveis (do capítulo 2 em diante, um arquivo por lugar em `tools/places/`); `tools/models/`: objetos em 3D, um arquivo por cômodo; `tools/render3d.js`: fotografa os objetos com a câmera e a luz dos móveis
 - `tools/preview.js`: folha para conferir os objetos
 - `tools/build-art.js`: gera todas as imagens (precisa do pacote `three` 0.170)
-- `tools/pick-levels.js`: mede a dificuldade e escolhe as fases (rode de novo se mudar `core.js`, `art.js` ou os contornos; `node tools/pick-levels.js 50` mantém as 50 primeiras)
+- `tools/pick-levels.js`: mede a dificuldade e escolhe as fases (rode de novo se mudar `core.js`, `art.js` ou os contornos; `node tools/pick-levels.js 101-125` escolhe só essas)
 
 Para testar no computador: `python3 -m http.server` e abra `http://localhost:8000`.
 
 ## Créditos
 
 - Objetos: modelados em 3D para este jogo
-- Gatinho (Scottish Straight blue) e cenários: desenhados para este jogo
+- A gatinha (Scottish Straight azul), esculpida em `tools/models/0-uli.js`, e os cenários: feitos para este jogo
 - Fonte: Lilita One, de Juan Montoreano (licença OFL, em `fonts/LICENSE.txt`)
