@@ -23,7 +23,7 @@ var PECAS = k => {
   const limb = (ps, rs, col, { flat = 1, ref = [0, 0, 1], seg = 24, n = 60, ...o } = {}) => {
     const c = new V.CatmullRomCurve3(ps.map(p => new V.Vector3(...p))), R = new V.Vector3(...ref), rad = t => { const x = min(max(t, 0), 1) * (rs.length - 1), i = min(x | 0, rs.length - 2), q = x - i, a = rs[max(i - 1, 0)], b = rs[i], d = rs[i + 1], e = rs[min(i + 2, rs.length - 1)]; return .5 * (2 * b + (d - a) * q + (2 * a - 5 * b + 4 * d - e) * q * q + (3 * b - a - 3 * d + e) * q ** 3); };
     return mesh(uvw(seg, n + 16, (i, j) => {
-      const J = j * (n + 16), t = min(max((J - 8) / n, 0), 1), p = c.getPoint(t), T = c.getTangent(t).normalize(), s = new V.Vector3().crossVectors(R, T).normalize(), m = new V.Vector3().crossVectors(T, s), a = i * 2 * PI; let r = rad(t);
+      const J = j * (n + 16), t = min(max((J - 8) / n, 0), 1), p = c.getPoint(t), T = c.getTangent(t).normalize(), s = new V.Vector3().crossVectors(R, T); if (s.lengthSq() < 1e-6) s.crossVectors(new V.Vector3(Math.abs(T.x) > .9 ? 0 : 1, Math.abs(T.x) > .9 ? 1 : 0, 0), T); s.normalize(); const m = new V.Vector3().crossVectors(T, s), a = i * 2 * PI; let r = rad(t);
       const e = J < 8 ? (8 - J) / 8 : J > n + 8 ? (J - n - 8) / 8 : 0; p.addScaledVector(T, (J < 8 ? -1 : 1) * r * min(flat, 1) * sin(e * PI / 2)); r *= cos(e * PI / 2);
       return [p.x + s.x * cos(a) * r + m.x * sin(a) * r * flat, p.y + s.y * cos(a) * r + m.y * sin(a) * r * flat, p.z + s.z * cos(a) * r + m.z * sin(a) * r * flat, i, 1 - t];
     }), col, o);

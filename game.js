@@ -1,9 +1,9 @@
 const $ = s => document.querySelector(s);
-const KEY = 'cantinho-2', V = 16; // V muda quando a criação das fases muda
+const KEY = 'cantinho-2', V = 17; // V muda quando a criação das fases muda
 let save = { level: 0, mid: null, sound: true };
 try { save = { ...save, ...JSON.parse(localStorage.getItem(KEY)) }; } catch { }
 if (!save.places && save.level >= 50) { save.level = 50; save.mid = null; } // até a versão 17, da fase 51 em diante os cômodos se repetiam: agora são lugares novos
-const GATA = [1, 16, 26, 36, 51, 76].flatMap(n => [n, n + 1, n + 2, n + 3, n + 4]), SWAPPED = { 13: [63], 14: [68, 70, 72, 73, 80, 85, 86, 87, 89, 91, 92, 96, 97, 99, 100], 15: GATA, 16: GATA }; // fases que mudaram em cada V: as outras continuam de onde pararam
+const GATA = [1, 16, 26, 36, 51, 76].flatMap(n => [n, n + 1, n + 2, n + 3, n + 4]), SWAPPED = { 13: [63], 14: [68, 70, 72, 73, 80, 85, 86, 87, 89, 91, 92, 96, 97, 99, 100], 15: GATA, 16: GATA, 17: [44, 76, 77, 78, 79, 80] }; // fases que mudaram em cada V: as outras continuam de onde pararam
 if (save.mid && save.mid.v >= 12) { if (Object.keys(SWAPPED).some(v => v > save.mid.v && SWAPPED[v].includes(save.mid.n + 1))) save.mid = null; else save.mid.v = V; }
 save.places = ROOMS.length;
 const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
@@ -92,12 +92,13 @@ $('#tour').onclick = () => house();
 
 /* a casa: arrastar, aproximar e tocar num cômodo para a câmera ir até ele */
 const roomState = i => roomDone(i) ? 'ok' : save.level >= i * PER_ROOM ? 'now' : 'lock';
-let inside = 0, atlas = null; // atlas: mapa na tela, a casa ou a cidade
+const ATLAS = ['Casa', 'Cidade', 'Fazenda']; // nomes dos mapas, na ordem de Land.maps
+let inside = 0, atlas = null; // atlas: mapa na tela
 function house(i = roomOf(save.level)) {
   level = lesson = null; opening++; show('house'); map(i); visit(i, false);
 }
 function map(i) {
-  atlas = Land.mapOf(i); $('#travel').textContent = atlas === Land.maps[0] ? 'Cidade' : 'Casa';
+  atlas = Land.mapOf(i); $('#travel').textContent = ATLAS[Land.maps.indexOf(atlas)] + ' ▾';
   Land.draw(atlas, roomState, k => ROOMS[k].name + { ok: ' ✓', now: ` ${save.level - k * PER_ROOM}/${PER_ROOM}`, lock: '' }[roomState(k)], roomOf(save.level));
 }
 function visit(i, glide = true) {
@@ -112,7 +113,11 @@ function visit(i, glide = true) {
 Land.onpet = meow;
 Land.onroom = i => { if (i >= 0) { sfx.pop(); visit(i); } };
 $('#prev').onclick = () => Land.onroom(inside - 1); $('#succ').onclick = () => Land.onroom(inside + 1);
-$('#travel').onclick = () => { const m = Land.maps[+(atlas === Land.maps[0])], r = roomOf(save.level); Land.onroom(Land.mapOf(r) === m ? r : m.first); };
+$('#travel').onclick = () => { // escolher o mapa
+  const r = roomOf(save.level), out = () => { closePanel(); $('#gear').hidden = true; };
+  panel('Para onde?', '', Land.maps.map((m, k) => { const all = m.rooms.length * PER_ROOM, n = Math.max(0, Math.min(all, save.level - m.first * PER_ROOM)); return [n === all ? `${ATLAS[k]} ✓` : `${ATLAS[k]} · ${n} de ${all}`, () => { out(); if (m !== atlas) Land.onroom(Land.mapOf(r) === m ? r : m.first); }, m === atlas]; }));
+  $('#gear').hidden = true;
+};
 $('#leave').onclick = home; $('#closer').onclick = () => Land.zoom(1.6); $('#farther').onclick = () => Land.zoom(1 / 1.6);
 
 /* partida */

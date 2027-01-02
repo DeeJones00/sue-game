@@ -51,4 +51,4 @@ function base() {
   return s + stand.sort((p, q) => p[0] - q[0]).map(p => p[1]).join('');
 }
 const ORDER = [0, 1, 2, 3, 4], TREES = [[1, 880, 1880, 1.1]].map(([t, x, y, s]) => [t, ...pt(x, y).map(Math.round), s]);
-module.exports = { FRAME, MID, FIRST, PLACES, ORDER, TREES, base, trees: house.trees };
+module.exports = { FRAME, MID, FIRST, PLACES, ORDER, TREES, base, home, trees: house.trees };

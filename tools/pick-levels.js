@@ -1,10 +1,10 @@
 // Escolhe as fases e grava seeds.js. Para cada fase, simula 40 partidas de um jogador atento: pega o que as caixas
 // pedem ou, se não houver, o que libera na hora algo pedido. Quanto mais ele perde, mais a fase exige planejar.
 // Para ser justa, quem planeja (em 80% das jogadas compara quanto custa liberar cada pedido) tem que vencer bem mais.
-// Uso: node tools/pick-levels.js [fases a escolher, como 1-5,16-20 ou 101-125; as outras ficam como estão]
+// Uso: node tools/pick-levels.js [fases a escolher, como 1-5,16-20 ou 101-125; as outras ficam como estão] [sorteios por fase: 400]
 const fs = require('fs'), root = require('path').join(__dirname, '..'), read = f => fs.readFileSync(`${root}/${f}`, 'utf8');
 const g = new Function(`const self = {}, SEEDS = [];${read('sprites.js')};const { SPRITES, KINDS, PX } = self;${read('spots.js')};${read('art.js')};${read('core.js')};return { TOTAL, rng, trySeed, start, take, won, isFree, wanted, suggest, digFor }`)();
-const TODO = process.argv[2] ? process.argv[2].split(',').flatMap(t => { const [a, b = a] = t.split('-').map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a - 1 + i); }) : Array.from({ length: g.TOTAL }, (_, i) => i), TRIES = 400, GAMES = 40, FAIR = .75;
+const TODO = process.argv[2] ? process.argv[2].split(',').flatMap(t => { const [a, b = a] = t.split('-').map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a - 1 + i); }) : Array.from({ length: g.TOTAL }, (_, i) => i), TRIES = +process.argv[3] || 400, GAMES = 40, FAIR = .75;
 const goal = n => n === 0 ? .1 : n === 1 ? .3 : n === 2 ? .45 : n < 5 ? .6 : n < 15 ? .75 : .85; // quanto o jogador atento deve perder
 
 function plays(L, rand, attentive, plan = 0) {

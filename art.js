@@ -22,4 +22,10 @@ const ROOMS = [
   ['Floricultura', 'Lírio,Lavanda,Hortênsia,Papel de embrulho,Fita,Tesoura de poda,Etiqueta,Cartão,Arranjo,Caixa registradora,Coroa de flores,Beija-flor,Sacola,Rosa,Girassol,Tulipa,Borrifador,Vasinho'],
   ['Parque de diversões', 'Balão,Algodão-doce,Pipoca,Ingresso,Maçã do amor,Carrinho,Foguete,Máscara,Cata-vento,Argola,Alvo,Tambor,Cachorro-quente,Peixe dourado,Ursinho,Sorvete,Pirulito,Refrigerante'],
   ['Acampamento', 'Barraquinha,Marshmallow,Saco de dormir,Cantil,Mapa,Coruja,Vagalume,Pinha,Telescópio,Corda,Repelente,Caneca,Esquilo,Lenha,Mochila,Lanterna,Bússola,Binóculo'],
+  // capítulo 4: a fazenda
+  ['Celeiro', 'Vaquinha,Porquinho,Ovelha,Cachorrinho,Trator,Carriola,Feno,Ferradura,Sela,Latão de leite,Chocalho,Abóbora,Balde,Corda,Chapéu,Bota,Lampião,Maçã'],
+  ['Galinheiro', 'Galinha,Galo,Pintinho,Ninho,Milho,Comedouro,Espantalho,Minhoca,Raposa,Peneira,Pena,Coelho,Ovos,Regador,Cesta,Pá,Sementes,Joaninha'],
+  ['Feira', 'Laranja,Pera,Berinjela,Pimentão,Brócolis,Alface,Beterraba,Cebola,Abacate,Pastel,Caldo de cana,Plaquinha,Banana,Tomate,Cenoura,Melancia,Uva,Balança'],
+  ['Cozinha caipira', 'Moringa,Pilão,Geleia,Pão de queijo,Coador,Goiabada,Linguiça,Panela de barro,Filtro de barro,Garrafa térmica,Alho,Ralador,Queijo,Pote de mel,Pano de prato,Tábua,Lenha,Leite'],
+  ['Festa junina', 'Balão junino,Bandeirinha,Sanfona,Chapéu de palha,Pamonha,Canjica,Paçoca,Quentão,Bolo de milho,Pescaria,Zabumba,Correio elegante,Fogueirinha,Milho,Pipoca,Maçã do amor,Argola,Girassol'],
 ].map(([name, kinds]) => ({ name, kinds: kinds.split(',') }));
