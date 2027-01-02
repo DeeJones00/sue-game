@@ -92,7 +92,7 @@ $('#tour').onclick = () => house();
 
 /* a casa: arrastar, aproximar e tocar num cômodo para a câmera ir até ele */
 const roomState = i => roomDone(i) ? 'ok' : save.level >= i * PER_ROOM ? 'now' : 'lock';
-const ATLAS = ['Casa', 'Cidade', 'Fazenda']; // nomes dos mapas, na ordem de Land.maps
+const ATLAS = ['Casa', 'Cidade', 'Fazenda', 'Centro']; // nomes dos mapas, na ordem de Land.maps
 let inside = 0, atlas = null; // atlas: mapa na tela
 function house(i = roomOf(save.level)) {
   level = lesson = null; opening++; show('house'); map(i); visit(i, false);

@@ -1,0 +1,25 @@
+// Peças que se repetem nas lojas do centro (capítulo 5). Recebe o kit de rooms.js
+module.exports = K => {
+  const { item, spot, grid, cloths, box, cyl, poly, pt, onF, onL, onR, r, c, el, ln, flat, times, lite, mix, legs, plaid } = K;
+  const dark = (f, a) => mix(f, '#4a2550', a), t2 = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+  const listras = (w, h, a, b, q = 13) => flat(0, 0, w, h, a) + times(Math.ceil(w / q / 2), i => flat(i * q * 2, 0, Math.min(q, w - i * q * 2), h, b));
+  // caixa com frente (R), lado (L) e tampo (T) desenhados; quase todo móvel das lojas é uma destas
+  const bloco = (x, y, w, d, h, col, { tampo = lite(col, .3), tz = 8, aba = 2, R, L, T, nx = w > d * 1.3 ? 2 : 1, ny = d > w * 1.3 ? 2 : 1, max = 44, eL, eR, spots, mais = '', pe = 0 } = {}) => item(x, y, 0, w, d, h,
+    (pe ? box(x + 5, y + 5, 0, w - 10, d - 10, pe, dark(col, .35)) : '') + box(x, y, pe, w, d, h - tz - pe, col) + (R ? onR(x, y + d, h - tz, R(w, h - tz - pe)) : '') + (L ? onL(x + w, y + d, h - tz, L(d, h - tz - pe)) : '') + (tz ? box(x - aba, y - aba, h - tz, w + 2 * aba, d + 2 * aba, tz, tampo) : '') + (T ? onF(x, y, h, T(w, d)) : '') + mais,
+    [...(spots || grid(x, y, h, w, d, nx, ny, max)), ...cloths([x, y, w, d], h - 1, eL, eR)]);
+  const cilindro = (x, y, q, h, col, { faixa, tampo = lite(col, .3), tz = 7, max = 44, T = '' } = {}) => { const [a, b] = pt(x, y), R = q * 1.22, V = q * .7, arco = (z, f, l) => `<path d="M${a - R * .985} ${b - z - l / 2}A${R * .985} ${V} 0 0 0 ${a + R * .985} ${b - z - l / 2}V${b - z + l / 2}A${R * .985} ${V} 0 0 1 ${a - R * .985} ${b - z + l / 2}Z" fill="${f}"/>`;
+    return item(x - q, y - q, 0, 2 * q, 2 * q, h, cyl(x, y, 0, q * .97, h - tz, col) + (faixa ? faixa(a, b, R, V, arco) : '') + cyl(x, y, h - tz, q, tz, tampo) + (T ? onF(x - q, y - q, h, T) : ''), [spot(x, y, h, 'top', max)]); };
+  // mesa com toalha caída nas duas quinas da frente
+  const mesa = (x, y, w, d, h, col, pano, { nx = w > d * 1.3 ? 2 : 1, ny = d > w * 1.3 ? 2 : 1, max = 44, eL, eR, cai = 17 } = {}) => { const barra = n => `<path d="M0 0H${n}V${cai}${times(Math.round(n / 14), i => `q${-n / Math.round(n / 14) / 2} 7 ${-n / Math.round(n / 14)} 0`)}Z" fill="${pano}"/>`, bico = n => `<path d="M0 ${cai}${times(Math.round(n / 14), i => `q${n / Math.round(n / 14) / 2} 7 ${n / Math.round(n / 14)} 0`)}" fill="none" stroke="${dark(pano, .35)}" stroke-width="1.500"/>`;
+    return item(x, y, 0, w, d, h, legs(x + 4, y + 4, w - 8, d - 8, h - 8, col, 8) + box(x, y, h - 8, w, d, 8, col) + onF(x, y, h, plaid(w, d, pano)) + onR(x, y + d, h, barra(w) + `<g opacity=".45">${plaid(w, cai, '#ffffff')}</g>` + bico(w)) + onL(x + w, y + d, h, barra(d) + `<g opacity=".3">${plaid(d, cai, '#ffffff')}</g>` + bico(d)), [...grid(x, y, h, w, d, nx, ny, max), ...cloths([x, y, w, d], h - 1, eL, eR)]); };
+  // balcão com caixa registradora numa ponta
+  const balcao = (x, y, w, d, h, col, top, { R, L, eL = [.25, .55], eR = [.5], nx } = {}) => { const lado = d > w, X = lado ? x + 8 : x + w - 48, Y = lado ? y + d - 48 : y + 8, M = mix(col, '#4a2550', .28), b = bloco(x, y, w, d, h, col, { R, L, tampo: top, spots: lado ? grid(x, y, h, w, d - 54, 1, nx || Math.round((d - 54) / 46), 44) : grid(x, y, h, w - 54, d, nx || Math.round((w - 54) / 46), 1, 44), eL, eR });
+    b.svg += box(X, Y, h, 40, 38, 11, M, 3) + box(X + 2, Y + 2, h + 11, 36, 16, 18, M, 3) + onR(X + 5, Y + 18, h + 26, r(0, 0, 30, 11, '#eafff2', 2) + times(3, i => flat(5 + i * 8, 3, 5, 5, '#5a8f7a', 1))) + onF(X + 5, Y + 20, h + 11, times(8, i => r((i % 4) * 8, (i / 4 | 0) * 8, 6, 6, i % 3 ? '#fff8ef' : '#ffb52e', 1.5))); return b; };
+  // toldo listrado na parede, só enfeite
+  const toldo = (side, a, len, z, c1, c2) => { const Z = K.dz(z), n = Math.round(len / 20), q = len / n, g = (i, k) => side === 'L' ? pt(k ? 34 : 0, a + i * q, Z - (k ? 24 : 0)) : pt(a + i * q, k ? 34 : 0, Z - (k ? 24 : 0)); return K.wallAt(side, a, Z - 30, 34, len, 30, times(n, i => { const f = i % 2 ? c1 : c2, A = g(i, 0), B = g(i + 1, 0), C = g(i + 1, 1), D = g(i, 1); return poly([A, B, C, D], f) + `<path d="M${D.join(' ')}L${C.join(' ')}v7q${(D[0] - C[0]) / 2} ${(D[1] - C[1]) / 2 + 9} ${D[0] - C[0]} ${D[1] - C[1]}z" fill="${dark(f, .06)}" stroke="${dark(f, .4)}" stroke-width="1.400"/>`; }), []); };
+  // bandeja de bolinhas de enfeite num plano: n pontos dentro de w×h
+  const pingos = (w, h, n, cs, q = 3) => times(n, i => `<circle cx="${(q + 2 + (i * .7549 + .1) % 1 * (w - 2 * q - 4)).toFixed(1)}" cy="${(q + 2 + (i * .5698 + .2) % 1 * (h - 2 * q - 4)).toFixed(1)}" r="${q}" fill="${cs[i % cs.length]}"/>`);
+  const vaso = (x, y, q, h, col, folha, tall) => K.pot(x, y, q, h, col, folha, tall);
+  const estrela = (x, y, R, f) => `<path d="M${t2(10, i => { const a = (i * 36 - 90) * Math.PI / 180, k = i % 2 ? R * .5 : R; return `${(x + Math.cos(a) * k).toFixed(1)} ${(y + Math.sin(a) * k).toFixed(1)}`; }).join('L')}Z" fill="${f}" stroke="${dark(f, .35)}" stroke-width="1.500" stroke-linejoin="round"/>`;
+  return { dark, t2, listras, bloco, cilindro, mesa, balcao, toldo, pingos, vaso, estrela };
+};

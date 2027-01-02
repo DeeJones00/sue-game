@@ -28,4 +28,10 @@ const ROOMS = [
   ['Feira', 'Laranja,Pera,Berinjela,Pimentão,Brócolis,Alface,Beterraba,Cebola,Abacate,Pastel,Caldo de cana,Plaquinha,Banana,Tomate,Cenoura,Melancia,Uva,Balança'],
   ['Cozinha caipira', 'Moringa,Pilão,Geleia,Pão de queijo,Coador,Goiabada,Linguiça,Panela de barro,Filtro de barro,Garrafa térmica,Alho,Ralador,Queijo,Pote de mel,Pano de prato,Tábua,Lenha,Leite'],
   ['Festa junina', 'Balão junino,Bandeirinha,Sanfona,Chapéu de palha,Pamonha,Canjica,Paçoca,Quentão,Bolo de milho,Pescaria,Zabumba,Correio elegante,Fogueirinha,Milho,Pipoca,Maçã do amor,Argola,Girassol'],
+  // capítulo 5: o centro
+  ['Pizzaria', 'Massa,Molho,Azeitona,Manjericão,Cortador de pizza,Caixa de pizza,Pá de forno,Azeite,Macarrão,Lasanha,Calzone,Chapéu de chef,Motinha,Pizza,Tomate,Queijo,Cogumelo,Refrigerante'],
+  ['Livraria', 'Marcador,Coleção,Gibi,Livro pop-up,Tinteiro,Carimbo,Jornal,Quebra-cabeça,Bibliocanto,Calendário,Diário,Lápis de cor,Traça,Livro,Óculos,Café,Globo,Almofada'],
+  ['Pet shop', 'Papagaio,Hamster,Tartaruga,Aquário,Osso,Casinha,Caixa de transporte,Xampu pet,Roupinha,Camaleão,Petiscos,Cordinha,Poodle,Gatinho,Cachorrinho,Coelho,Ração,Coleira'],
+  ['Salão de beleza', 'Secador,Chapinha,Esmalte,Bobes,Xampu,Tiara,Sombra,Blush,Peruca,Laquê,Touca,Lixa,Pincel de blush,Batom,Pente,Tesoura,Toalha,Perfume'],
+  ['Loja de brinquedos', 'Robô,Dinossauro,Trenzinho,Blocos,Ioiô,Aviãozinho,Barquinho,Patinete,Xilofone,Mola,Matrioska,Caixa surpresa,Unicórnio,Ursinho,Boneca,Bola,Pião,Cubo mágico'],
 ].map(([name, kinds]) => ({ name, kinds: kinds.split(',') }));
