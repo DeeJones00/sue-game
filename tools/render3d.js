@@ -75,11 +75,11 @@ function studio(THREE) {
   }
   // ---- fotografia
   const target = f => new V.WebGLRenderTarget(M, M, { type: f, minFilter: V.NearestFilter, magFilter: V.NearestFilter, generateMipmaps: false }), T = [target(V.UnsignedByteType), target(V.HalfFloatType), target(V.HalfFloatType)];
-  const quad = new V.Scene(), post = new V.ShaderMaterial({ uniforms: { a: { value: T[0].texture }, b: { value: T[1].texture }, c: { value: T[2].texture } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: `uniform sampler2D a,b,c;varying vec2 v;const vec3 I=vec3(.29,.145,.314);
+  const quad = new V.Scene(), post = new V.ShaderMaterial({ uniforms: { a: { value: T[0].texture }, b: { value: T[1].texture }, c: { value: T[2].texture }, pen: { value: 1 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `uniform sampler2D a,b,c;uniform float pen;varying vec2 v;const vec3 I=vec3(.29,.145,.314);
     void main(){vec4 p=texture2D(a,v),q=texture2D(b,v);vec3 m=texture2D(c,v).rgb*2.-1.;float px=1./${M}.,e=0.;vec4 near=p;
     for(int i=0;i<24;i++){float t=float(i)*.2618;vec2 d=vec2(cos(t),sin(t));
-      for(int j=0;j<2;j++){float R=j==0?.62:.31;vec2 o=v+d*R*${U * SS}.*px;vec4 P=texture2D(a,o),Q=texture2D(b,o);
+      for(int j=0;j<2;j++){float R=(j==0?.62:.31)*pen;vec2 o=v+d*R*${U * SS}.*px;vec4 P=texture2D(a,o),Q=texture2D(b,o);
         if(p.a<.5){if(P.a>.5){near=P;e=1.;}}
         else if(P.a<.5)e=max(e,1.);
         else if(q.g>.5&&Q.g>.5){float same=abs(Q.r-q.r)<.5?1.:0.;vec3 k=texture2D(c,o).rgb*2.-1.;if(same<.5&&Q.b<q.b+.002)e=max(e,1.);else if(same>.5&&(dot(k,m)<.62||q.b-Q.b>.02))e=max(e,j==1?.55:0.);}}}
@@ -88,7 +88,8 @@ function studio(THREE) {
   const flatten = new V.ShaderMaterial({ side: V.DoubleSide, uniforms: { hang: { value: 0 } }, vertexShader: PROJ + 'uniform float hang;void main(){vec4 p=modelMatrix*vec4(position,1.);float z=max(p.z,0.);if(hang>.5){vec4 q=iso(p.xyz+vec3(0.,0.,-2.4));gl_Position=q+vec4(.028,0.,0.,0.);}else gl_Position=iso(vec3(p.x+min(z,26.)*.34+z*.05,p.y+min(z,26.)*.02,0.));}', fragmentShader: 'void main(){gl_FragColor=vec4(.29,.145,.314,1.);}' });
   const cv = () => { const c = document.createElement('canvas'); c.width = c.height = N; return [c, c.getContext('2d', { willReadFrequently: true })]; };
   // make(kit) devolve a peça pronta, com a base em z=0 (pendurados: a quina do móvel passa por x=y=z=0)
-  async function shoot(make, { hang = false, wall = false, shade = .3 } = {}) {
+  async function shoot(make, { hang = false, wall = false, shade = .3, pen = 1 } = {}) { // pen: grossura do traço
+    post.uniforms.pen.value = pen;
     waits = []; let g = make(kit); await Promise.all(waits); g.updateMatrixWorld(true);
     if (!hang && !wall) { // desce o que ficou acima do móvel
       let low = 1e3; const q = new V.Vector3(); g.traverse(m => { if (m.isMesh) { const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); if (q.z < low) low = q.z; } } });

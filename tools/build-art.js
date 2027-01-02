@@ -55,17 +55,17 @@ const write = (f, data) => fs.writeFileSync(path.join(root, f), Buffer.from(data
   for (const id of ids) write(`sprites/${id}.webp`, made[id].src);
   fs.writeFileSync(root + '/sprites.js', `// Gerado por tools/build-art.js. SPRITES: [largura, altura, contornos, tamanho sem a sombra, ponto que encosta no móvel (tudo em pontos da imagem, PX por medida do cenário), volume [x0, y0, z0, x1, y1, z1], topo plano [x0, y0, x1, y1] ou null]\nself.PX = ${PX};\nself.KINDS = ${JSON.stringify(KINDS)};\nself.SPRITES = ${JSON.stringify(Object.fromEntries(ids.map(id => { const m = made[id]; return [id, [m.w, m.h, m.loops, m.size, m.at, m.foot, m.lid]]; })))};\n`);
   // retratos da Uli para as telas e o ícone. Na tela inicial ela se mexe: corpo, rabo, cabeça e olhos fechados são camadas do mesmo tamanho
-  const sentada = { pose: 'sentada', yaw: 14, pitch: 8, quadro: [0, 27.5, 66] }, RETRATOS = { 'gato-corpo': { ...sentada, o: { partes: ['corpo'] }, grupo: 1 }, 'gato-rabo': { ...sentada, o: { partes: ['rabo'] }, grupo: 1 }, 'gato-cabeca': { ...sentada, o: { partes: ['cabeca'] }, grupo: 1 }, 'gato-pisca': { ...sentada, o: { partes: ['cabeca'], olhos: 'fechados' }, grupo: 1 },
-    'gato-sentado': sentada, 'gato-julgando': { ...sentada, o: { olhos: 'meio' } }, 'gato-feliz': { ...sentada, pose: 'aceno', yaw: 8, o: { olhos: 'feliz' } }, 'gato-dormindo': { pose: 'dormindo', yaw: 8, pitch: 22, quadro: [0, 11, 60], o: { olhos: 'fechados' } } };
+  const camada = (partes, olhos) => ['sentada', { partes, olhos }, 1.75, 1], RETRATOS = { 'gato-corpo': camada(['corpo']), 'gato-rabo': camada(['rabo']), 'gato-cabeca': camada(['cabeca']), 'gato-pisca': camada(['cabeca'], 'fechados'),
+    'gato-sentado': ['sentada', {}, 1.75], 'gato-julgando': ['sentada', { olhos: 'meio' }, 1.75], 'gato-feliz': ['aceno', { olhos: 'feliz' }, 1.75], 'gato-dormindo': ['dormindo', { olhos: 'fechados' }, 1.75] };
   const studio = await browser.newPage(); await models.open(studio, process.argv[2]);
   const drawn = await studio.evaluate(async list => {
-    const px = 620, o = {}, fotos = [], lados = (c, B) => { const q = c.getContext('2d').getImageData(0, 0, px, px).data; for (let i = 3, k = 0; i < q.length; i += 4, k++) if (q[i] > 20) { B[0] = Math.min(B[0], k % px); B[2] = Math.max(B[2], k % px + 1); B[1] = Math.min(B[1], k / px | 0); B[3] = Math.max(B[3], (k / px | 0) + 1); } return B; }, grupos = {};
-    for (const [id, q] of list) {
-      const a = q.yaw * Math.PI / 180, b = q.pitch * Math.PI / 180, g = ULI(STUDIO.kit, q.pose, { fios: 90000, fino: .11, cell: .5, bigode: .09, longo: 1, luz: 0, vista: [Math.sin(a) * Math.cos(b), Math.cos(a) * Math.cos(b), Math.sin(b)], ...q.o });
-      const mapas = []; g.traverse(m => m.isMesh && m.material.uniforms.map.value && mapas.push(m.material.uniforms.map.value)); while (mapas.some(t => !t.image)) await new Promise(r => setTimeout(r, 30));
-      const c = RETRATO(THREE, g, { ...q, px }), B = q.grupo ? grupos[q.grupo] ||= [px, px, 0, 0] : [px, px, 0, 0]; lados(c, B); fotos.push([id, c, B]);
+    const N = STUDIO.N, o = {}, fotos = [], grupos = {};
+    for (const [id, [pose, op, z, grupo]] of list) {
+      const { body } = await STUDIO.shoot(k => ULI(k, pose, op).rz(-43).size(z).at(0, 0, pose === 'dormindo' ? 0 : -39), { pen: 1.7 }), q = body.getContext('2d').getImageData(0, 0, N, N).data, B = grupo ? grupos[grupo] ||= [N, N, 0, 0] : [N, N, 0, 0];
+      for (let i = 3, k = 0; i < q.length; i += 4, k++) if (q[i] > 20) { B[0] = Math.min(B[0], k % N); B[2] = Math.max(B[2], k % N + 1); B[1] = Math.min(B[1], k / N | 0); B[3] = Math.max(B[3], (k / N | 0) + 1); }
+      fotos.push([id, body, B]);
     }
-    for (const [id, c, [x, y, X, Y]] of fotos) { const d = document.createElement('canvas'); d.width = X - x; d.height = Y - y; d.getContext('2d').drawImage(c, -x, -y); o[id] = d.toDataURL('image/webp', .88); }
+    for (const [id, c, [x, y, X, Y]] of fotos) { const d = document.createElement('canvas'); d.width = X - x; d.height = Y - y; d.getContext('2d').drawImage(c, -x, -y); o[id] = d.toDataURL('image/webp', .9); }
     return o;
   }, Object.entries(RETRATOS)); await studio.close();
   for (const id in drawn) if (id !== 'gato-sentado') write(`cats/${id}.webp`, drawn[id]);

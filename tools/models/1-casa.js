@@ -1,12 +1,8 @@
 // Objetos dos cômodos, modelados em 3D para tools/render3d.js. Cada um olha para +y (frente-esquerda da tela).
 // 'Nome na caixa': { id, v: [variações], make(k, v): apoiado; hang(k, v): pendurado na quina da frente de um móvel; wall(k, v): preso na parede }
 {
-  // a gatinha da casa, esculpida em 0-uli.js
-  const gato = {
-    sentado: k => ULI(k, 'sentada', { vista: [.17, 1.4, 1] }).size(.8).rz(-38),
-    dormindo: k => PECAS(k).frente(ULI(k, 'dormindo', { olhos: 'fechados', vista: [.3, 1.4, 1] }).size(.8), -1),
-    brincando: k => { const { group, oval, ring } = PECAS(k); return group(ULI(k, 'brincando', { vista: [.4, 1.35, 1] }), group(oval(6, 6, 6, '#f2647c'), [0, 60, 120].map(a => ring(5.9, .55, '#ffa3b0').at(0, 0, -.55).rx(70).rz(a))).at(9.4, 12.6, 25.6)).size(.72).rz(-28); },
-  };
+  // a Uli, modelada em 0-uli.js
+  const gato = { sentado: k => ULI(k, 'sentada').size(.9).rz(-38), dormindo: k => PECAS(k).frente(ULI(k, 'dormindo', { olhos: 'fechados' }).size(.93), -1), brincando: k => ULI(k, 'brincando').size(.77).rz(-28) };
   const M = o => { for (const m of Object.values(o)) { const f = m.make; m.make = (k, v) => PECAS(k).chao(f(k, v)); } MODELS(o); }; // tudo o que fica apoiado encosta no chão
   M({
     'Gatinho': { id: 'gato', v: ['sentado', 'dormindo', 'brincando'], make: (k, v) => gato[v](k) },
